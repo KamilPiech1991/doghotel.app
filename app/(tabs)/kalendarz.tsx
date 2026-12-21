@@ -17,7 +17,7 @@ export default function Calendar() {
   const newAt = (kennel: number, date: string) => router.push(`/pobyt/nowy?kennel=${kennel}&date=${date}`);
 
   return (
-    <Screen title="Kalendarz boksów">
+    <Screen home title="Boksy">
       <Row>
         <Tile label="Dzień" active={mode === 'day'} onPress={() => setMode('day')} style={{ flex: 1 }} />
         <Tile label="Tydzień" active={mode === 'week'} onPress={() => setMode('week')} style={{ flex: 1 }} />
@@ -71,8 +71,8 @@ export default function Calendar() {
             <View style={{ width: 34 }} />
             {days.map(d => (
               <Pressable key={d} onPress={() => onPickDay(d)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: 8, backgroundColor: d === t ? colors.greenLight : undefined }} accessibilityRole="button" accessibilityLabel={`Pokaż dzień ${displayDay(d)}`}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.ink }}>{weekdayShort(d)}</Text>
-                <Text style={{ fontSize: 12, color: colors.muted }}>{displayShort(d)}</Text>
+                <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{weekdayShort(d)}</Text>
+                <Text style={{ fontSize: 17, color: colors.muted }}>{Number(d.slice(8))}</Text>
               </Pressable>
             ))}
           </View>
@@ -91,14 +91,14 @@ export default function Calendar() {
                     onPress={() => (b ? router.push(`/pobyt/${b.id}`) : onNew(k, d))}
                     style={{ flex: 1, minHeight: 44, borderRadius: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: b ? (firstDog ? dogColor(firstDog).hex : kc.strong) : kc.light, borderWidth: b ? 2 : 1, borderColor: b ? kc.strong : kc.border }}
                   >
-                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: b ? colors.white : colors.muted }}>{b ? `${b.status === 'checked_in' ? '✓' : ''}${dogNames(db, b).split(',')[0].slice(0, 6)}` : ''}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: '900', color: colors.white }}>{b ? dogNames(db, b).charAt(0) : ''}</Text>
                   </Pressable>
                 );
               })}
             </View>
           ))}
         </Panel>
-        <Note>Wiersz = boks w swoim kolorze. Zajęte pole ma kolor psa, „✓” oznacza, że pies jest już na miejscu. Jasne pole jest wolne.</Note>
+        <Note>Wiersz = boks w swoim kolorze. Zajęte pole ma kolor psa i pierwszą literę jego imienia. Jasne pole jest wolne.</Note>
       </>
     );
   }

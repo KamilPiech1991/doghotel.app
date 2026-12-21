@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
-import { BookingForm } from '../../src/screens/BookingForm';
+import { StayWizard } from '../../src/screens/StayWizard';
 
 export default function NewBooking() {
   const p = useLocalSearchParams<{ ownerId?: string; kennel?: string; date?: string; dogIds?: string; arrivalTime?: string; departureDate?: string; departureTime?: string }>();
   const kennel = p.kennel ? Number(p.kennel) : undefined;
   return (
-    <BookingForm
+    <StayWizard
       key={JSON.stringify(p)}
       preset={{
         ownerId: p.ownerId,

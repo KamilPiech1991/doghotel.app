@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../store';
 import { freeKennels, kennelNumbers, validateBooking } from '../lib/booking';
-import { displayDate, isValidDateKey, isValidTime, localDateKey, localTime, parseLocal, plural, pln, plusDays, today } from '../lib/dates';
+import { displayDate, localDateKey, localTime, parseLocal, plural, pln, plusDays, today } from '../lib/dates';
 import { depositFor, quote } from '../lib/pricing';
 import { Booking, Size, sizeLabel, sizes, uid } from '../lib/types';
 import { confirm, notify } from '../ui/dialog';
@@ -12,21 +12,18 @@ import { dogColor, kennelColor, nextDogColor } from '../lib/colors';
 import { colors } from '../ui/theme';
 
 
-type Preset = { ownerId?: string; kennel?: number; date?: string; dogIds?: string[]; arrivalTime?: string; departureDate?: string; departureTime?: string };
-
-export function BookingForm({ bookingId, preset }: { bookingId?: string; preset?: Preset }) {
+/** Edycja istniejącego pobytu (nowe pobyty dodaje się w StayWizard albo głosem). */
+export function BookingForm({ bookingId }: { bookingId: string }) {
   const { db, saveBooking, saveOwner, saveDog } = useStore();
   const editing = db.bookings.find(b => b.id === bookingId);
-  const startDay = preset?.date && isValidDateKey(preset.date) ? preset.date : today();
 
-  const [ownerId, setOwnerId] = useState(editing?.ownerId ?? preset?.ownerId ?? '');
-  const presetDogs = (preset?.dogIds ?? []).filter(id => db.dogs.find(d => d.id === id)?.ownerId === preset?.ownerId);
-  const [dogIds, setDogIds] = useState<string[]>(editing?.dogIds ?? presetDogs);
-  const [arrivalDate, setArrivalDate] = useState(editing ? localDateKey(editing.arrival) : startDay);
-  const [arrivalTime, setArrivalTime] = useState(editing ? localTime(editing.arrival) : preset?.arrivalTime && isValidTime(preset.arrivalTime) ? preset.arrivalTime : '10:00');
-  const [departureDate, setDepartureDate] = useState(editing ? localDateKey(editing.departure) : preset?.departureDate && isValidDateKey(preset.departureDate) ? preset.departureDate : plusDays(startDay, 2));
-  const [departureTime, setDepartureTime] = useState(editing ? localTime(editing.departure) : preset?.departureTime && isValidTime(preset.departureTime) ? preset.departureTime : '15:00');
-  const [kennel, setKennel] = useState<number | null>(editing?.kennel ?? preset?.kennel ?? null);
+  const [ownerId, setOwnerId] = useState(editing?.ownerId ?? '');
+  const [dogIds, setDogIds] = useState<string[]>(editing?.dogIds ?? []);
+  const [arrivalDate, setArrivalDate] = useState(editing ? localDateKey(editing.arrival) : today());
+  const [arrivalTime, setArrivalTime] = useState(editing ? localTime(editing.arrival) : '10:00');
+  const [departureDate, setDepartureDate] = useState(editing ? localDateKey(editing.departure) : plusDays(today(), 2));
+  const [departureTime, setDepartureTime] = useState(editing ? localTime(editing.departure) : '15:00');
+  const [kennel, setKennel] = useState<number | null>(editing?.kennel ?? null);
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [ownerSearch, setOwnerSearch] = useState('');
   const [changingOwner, setChangingOwner] = useState(!ownerId);
@@ -94,7 +91,7 @@ export function BookingForm({ bookingId, preset }: { bookingId?: string; preset?
     if (saved) router.replace(`/pobyt/${b.id}`);
   };
 
-  if (bookingId && !editing) return <Screen back title="Pobyt"><Note>Nie znaleziono pobytu.</Note></Screen>;
+  if (!editing) return <Screen back title="Pobyt"><Note>Nie znaleziono pobytu.</Note></Screen>;
 
   return (
     <Screen back title={editing ? 'Edycja pobytu' : 'Nowy pobyt'}>
@@ -170,7 +167,7 @@ export function BookingForm({ bookingId, preset }: { bookingId?: string; preset?
       <Panel>
         <H2>Podsumowanie</H2>
         <Note>{pricing.days} {plural(pricing.days, 'doba', 'doby', 'dób')} · {dogIds.length} {plural(dogIds.length, 'pies', 'psy', 'psów')} · boks {kennel ?? 'nie wybrano'}</Note>
-        {pricing.details.map((line, i) => <Text key={i} style={{ fontSize: 15, color: colors.ink, lineHeight: 22 }}>{line}</Text>)}
+        {pricing.details.map((line, i) => <Text key={i} style={{ fontSize: 18, color: colors.ink, lineHeight: 26 }}>{line}</Text>)}
         {pricing.missing.map((line, i) => <Warning key={i}>{line}</Warning>)}
         <Text style={{ fontSize: 30, fontWeight: '900', color: colors.green }}>{pricing.total === null ? 'Wycena niekompletna' : pln(pricing.total)}</Text>
         {pricing.total !== null ? <Note>Zaliczka ({db.settings.depositPercent}%): {pln(depositFor(pricing.total, db.settings.depositPercent))}</Note> : null}

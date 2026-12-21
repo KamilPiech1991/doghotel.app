@@ -71,6 +71,10 @@ export const displayDay = (key: string) => {
   return `${weekdays[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 };
 
+/** Jak displayDay, ale bez roku, gdy to bieżący rok – krócej się czyta: „poniedziałek, 28 grudnia”. */
+export const displayDayBrief = (key: string, now = today()) =>
+  key.slice(0, 4) === now.slice(0, 4) ? displayDay(key).replace(/ \d{4}$/, '') : displayDay(key);
+
 /** np. „16.11.2026, 10:00” */
 export const displayDate = (iso: string) => {
   const d = new Date(iso);

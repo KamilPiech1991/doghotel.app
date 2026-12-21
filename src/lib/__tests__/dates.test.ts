@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayDay, isValidDateKey, localDateKey, localTime, parseLocal, plusDays, weekStart } from '../dates';
+import { displayDay, displayDayBrief, isValidDateKey, localDateKey, localTime, parseLocal, plusDays, weekStart } from '../dates';
 
 describe('daty', () => {
   it('odrzuca nieistniejące daty i godziny', () => {
@@ -28,6 +28,8 @@ describe('daty', () => {
 
   it('wyświetla dzień po polsku', () => {
     expect(displayDay('2026-11-16')).toBe('poniedziałek, 16 listopada 2026');
+    expect(displayDayBrief('2026-12-28', '2026-12-21')).toBe('poniedziałek, 28 grudnia');
+    expect(displayDayBrief('2027-01-02', '2026-12-21')).toBe('sobota, 2 stycznia 2027');
   });
 });
 

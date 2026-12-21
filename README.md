@@ -56,7 +56,9 @@ Kopia zapasowa: Supabase w planie darmowym nie robi kopii do pobrania – co jak
 
 ## Funkcje
 
-- **Start:** zajętość boksów teraz, dzisiejsze przyjazdy i odbiory, najbliższe rezerwacje.
+- **Start:** duże kafelki (Dodaj psa głosem, Dodaj ręcznie, Boksy, Klienci, Dawne pobyty) i lista na dziś. Bez dolnego menu –
+  na każdym innym ekranie jest jeden duży przycisk powrotu. Projekt dla osób 65+: tekst min. ok. 17 px, przyciski min. 48 px.
+- **Dodaj ręcznie:** jedno pytanie na ekran: pies → przyjazd → odbiór → sprawdź i zapisz.
 - **Kalendarz:** widok dnia (boksy 1–9) i tygodnia (siatka boks × dzień); dotknięcie wolnego pola tworzy rezerwację.
 - **Historia:** wszystkie pobyty od początku (także zakończone i anulowane), wyszukiwanie, filtry, miesiące,
   podsumowanie przychodu i wpłat.

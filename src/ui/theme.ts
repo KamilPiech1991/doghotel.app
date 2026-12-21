@@ -3,7 +3,7 @@ export const colors = {
   greenLight: '#E9F4EC',
   greenBorder: '#9DCFB1',
   ink: '#182C23',
-  muted: '#52665B',
+  muted: '#3F5248',
   bg: '#F7FAF8',
   border: '#D9E5DC',
   inputBorder: '#A8BDB0',

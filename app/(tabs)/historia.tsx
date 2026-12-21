@@ -5,7 +5,7 @@ import { useStore } from '../../src/store';
 import { dogNames, ownerName } from '../../src/lib/booking';
 import { displayDate, pln, plural, today } from '../../src/lib/dates';
 import { bookingPhase, filterHistory, monthLabel, monthOf, phaseLabel, PhaseFilter, plusMonths, summarize } from '../../src/lib/history';
-import { Button, DogAvatars, Field, H1, H2, KennelBadge, Note, Panel, Row, Screen, Tile } from '../../src/ui/components';
+import { Button, DogAvatars, Field, H2, KennelBadge, Note, Panel, Row, Screen, Tile } from '../../src/ui/components';
 import { colors } from '../../src/ui/theme';
 
 const PAGE = 30;
@@ -23,8 +23,7 @@ export default function History() {
   const reset = () => setLimit(PAGE);
 
   return (
-    <Screen title="Historia pobytów">
-      <H1>Historia</H1>
+    <Screen home title="Dawne pobyty">
       <Field label="Szukaj: pies, klient, telefon, boks" value={query} onChange={v => { setQuery(v); reset(); }} placeholder="np. Luna, Kowalska, boks 3" />
 
       <Row>

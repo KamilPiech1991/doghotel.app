@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../../src/store';
 import { sizeLabel } from '../../src/lib/types';
-import { Button, DogAvatars, Field, H1, Note, Screen, Tile } from '../../src/ui/components';
+import { Button, DogAvatars, Field, Note, Screen, Tile } from '../../src/ui/components';
 import { buildClientExport, exportFileName } from '../../src/lib/exportClients';
 import { today } from '../../src/lib/dates';
 import { notify } from '../../src/ui/dialog';
@@ -30,8 +30,7 @@ export default function Clients() {
     .sort((a, b) => a.name.localeCompare(b.name, 'pl'));
 
   return (
-    <Screen title="Klienci i pieski">
-      <H1>Klienci</H1>
+    <Screen home title="Klienci i psy">
       <Button title="＋ Nowy klient" onPress={() => router.push('/klient/nowy')} />
       {Platform.OS === 'web' && db.owners.length ? (
         <Button title={exporting ? 'Tworzenie pliku…' : '⬇ Eksportuj do Excela'} kind="outline" disabled={exporting} onPress={exportExcel} />

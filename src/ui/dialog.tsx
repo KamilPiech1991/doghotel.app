@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { Modal, Text, View } from 'react-native';
+import { Button } from './components';
+import { colors } from './theme';
+
+// Własne okna zamiast systemowych: duży tekst i przyciski, które mówią, co się stanie
+// („Zapisz”, „Usuń”), zamiast drobnego „OK / Anuluj” przeglądarki.
+
+type Dialog = { title: string; message: string; okLabel: string; cancelLabel?: string; destructive?: boolean; resolve: (ok: boolean) => void };
+
+let queue: Dialog[] = [];
+let render: (() => void) | null = null;
+
+const open = (d: Omit<Dialog, 'resolve'>) =>
+  new Promise<boolean>(resolve => {
+    queue = [...queue, { ...d, resolve }];
+    render?.();
+  });
+
+export const notify = (title: string, message = '') => open({ title, message, okLabel: 'Dobrze' });
+
+export const confirm = (title: string, message: string, okLabel = 'Potwierdź', destructive = false) =>
+  open({ title, message, okLabel, cancelLabel: 'Nie, wróć', destructive });
+
+/** Umieszczone raz, w głównym układzie aplikacji. */
+export function DialogHost() {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    render = () => tick(n => n + 1);
+    render();
+    return () => { render = null; };
+  }, []);
+
+  const d = queue[0];
+  if (!d) return null;
+  const close = (ok: boolean) => {
+    queue = queue.slice(1);
+    tick(n => n + 1);
+    d.resolve(ok);
+  };
+
+  return (
+    <Modal transparent visible animationType="none" onRequestClose={() => close(false)}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(12,28,20,0.6)', justifyContent: 'center', padding: 18 }}>
+        <View accessibilityRole="alert" style={{ backgroundColor: colors.white, borderRadius: 24, padding: 22, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
+          <Text accessibilityRole="header" style={{ fontSize: 26, lineHeight: 33, fontWeight: '900', color: colors.ink }}>{d.title}</Text>
+          {d.message ? <Text style={{ fontSize: 20, lineHeight: 29, color: colors.ink }}>{d.message}</Text> : null}
+          <View style={{ gap: 12, marginTop: 6 }}>
+            <Button title={d.okLabel} kind={d.destructive ? 'danger' : 'primary'} onPress={() => close(true)} />
+            {d.cancelLabel ? <Button title={d.cancelLabel} kind="outline" onPress={() => close(false)} /> : null}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}

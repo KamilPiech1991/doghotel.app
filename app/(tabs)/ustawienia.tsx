@@ -7,7 +7,7 @@ import { plural, today } from '../../src/lib/dates';
 import { sizeLabel, sizes } from '../../src/lib/types';
 import { downloadText, pickTextFile } from '../../src/lib/backupWeb';
 import { confirm, notify } from '../../src/ui/dialog';
-import { Button, H1, H2, Note, NumberField, Panel, Screen, Warning } from '../../src/ui/components';
+import { Button, H2, Note, NumberField, Panel, Screen, Warning } from '../../src/ui/components';
 
 const count = (d: DB) =>
   `${d.owners.length} ${plural(d.owners.length, 'klient', 'klientów', 'klientów')}, ${d.dogs.length} ${plural(d.dogs.length, 'pies', 'psy', 'psów')}, ${d.bookings.length} ${plural(d.bookings.length, 'pobyt', 'pobyty', 'pobytów')}`;
@@ -53,8 +53,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen title="Ustawienia">
-      <H1>Ustawienia</H1>
+    <Screen home title="Ustawienia">
 
       <Panel>
         <H2>{remoteMode ? 'Konto i baza danych' : 'Zapis danych'}</H2>
