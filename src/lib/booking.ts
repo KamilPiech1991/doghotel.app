@@ -95,3 +95,20 @@ export const validateBooking = (db: DB, d: BookingDraft): string[] => {
 
 export const canDeleteOwner = (db: DB, ownerId: string) => !db.bookings.some(b => b.ownerId === ownerId);
 export const canDeleteDog = (db: DB, dogId: string) => !db.bookings.some(b => b.dogIds.includes(dogId));
+
+export type Segment = { from: string; days: number; booking: Booking | null };
+
+/**
+ * Harmonogram jednego boksu: kolejne dni złączone w paski (pobyt przez kilka dni = jeden pasek),
+ * wolne dni osobno. Gdy jednego dnia jeden pies wyjeżdża, a drugi przyjeżdża, dzień należy do przyjeżdżającego.
+ */
+export const kennelSchedule = (db: DB, kennel: number, days: string[]): Segment[] => {
+  const out: Segment[] = [];
+  for (const day of days) {
+    const booking = bookingsOnDay(db, day).filter(b => b.kennel === kennel).sort((a, b) => b.arrival.localeCompare(a.arrival))[0] ?? null;
+    const last = out[out.length - 1];
+    if (booking && last?.booking?.id === booking.id) last.days++;
+    else out.push({ from: day, days: 1, booking });
+  }
+  return out;
+};

@@ -2,42 +2,53 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { colors } from './theme';
-import { dogColor, dogPalette, kennelColor } from '../lib/colors';
+import { Icon } from './Icon';
+import { colors, softShadow } from './theme';
+import { dogColor, kennelColor } from '../lib/colors';
+import { hourOptions } from '../lib/dates';
 import { Dog } from '../lib/types';
 
-export function AppHeader({ title, back }: { title?: string; back?: boolean }) {
+/**
+ * Nagłówek. Na Starcie: nazwa hotelu. Na każdym innym ekranie: jeden duży przycisk powrotu i tytuł.
+ * `home` – wraca zawsze na Start (ekrany otwierane z kafelków), `back` – o jeden krok.
+ */
+export function AppHeader({ title, back, home, onBack }: { title?: string; back?: boolean; home?: boolean; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
+  const label = home ? 'Start' : 'Wróć';
+  const go = onBack ?? (() => (home || !router.canGoBack() ? router.navigate('/') : router.back()));
   return (
     <View style={[st.header, { paddingTop: insets.top + 12 }]}>
-      {back ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={st.back} hitSlop={10}>
-          <Text style={st.backText}>‹ Wróć</Text>
+      {back || home ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={label === 'Start' ? 'Wróć na Start' : 'Wróć'} onPress={go} style={({ pressed }) => [st.back, pressed && { opacity: 0.8 }]}>
+          <Icon name="back" size={24} color={colors.green} />
+          <Text style={st.backText}>{label}</Text>
         </Pressable>
-      ) : null}
-      <Text style={st.brand}>🐾 PSOTELGRACJA</Text>
-      <Text style={st.sub}>{title ?? 'Hotel dla psiaków'}</Text>
+      ) : <Icon name="paw" size={34} color={colors.white} />}
+      <Text accessibilityRole="header" style={st.headerTitle}>{title ?? 'Psotelgracja'}</Text>
     </View>
   );
 }
 
-export function Screen({ children, title, back }: { children: React.ReactNode; title?: string; back?: boolean }) {
+export function Screen({ children, title, back, home, onBack, footer }: { children: React.ReactNode; footer?: React.ReactNode; title?: string; back?: boolean; home?: boolean; onBack?: () => void }) {
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <AppHeader title={title} back={back} />
+      <AppHeader title={title} back={back} home={home} onBack={onBack} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={st.body}>
         <View style={st.inner}>{children}</View>
       </ScrollView>
+      {/* footer: przypięty do dołu, zawsze pod kciukiem */}
+      {footer ? <View style={[st.footer, { paddingBottom: insets.bottom + 14 }]}><View style={st.inner}>{footer}</View></View> : null}
     </View>
   );
 }
 
 type BtnKind = 'primary' | 'outline' | 'danger';
-export function Button({ title, onPress, kind = 'primary', disabled = false, style }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; style?: ViewStyle }) {
+export function Button({ title, onPress, kind = 'primary', disabled = false, style, label }: { title: string; onPress: () => void; kind?: BtnKind; disabled?: boolean; style?: ViewStyle; label?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={label ?? title}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -61,7 +72,7 @@ export function Field({ label, value, onChange, placeholder, keyboardType, multi
         onChangeText={onChange}
         onBlur={onBlur}
         placeholder={placeholder}
-        placeholderTextColor="#81948A"
+        placeholderTextColor="#66776D"
         keyboardType={keyboardType ?? 'default'}
         autoCapitalize={keyboardType === 'email-address' ? 'none' : undefined}
         autoCorrect={keyboardType === 'email-address' ? false : undefined}
@@ -97,7 +108,7 @@ function WebPicker({ label, value, onChange, type }: { label: string; value: str
         lang: 'pl',
         'aria-label': label,
         onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-        style: { minHeight: 60, fontSize: 19, padding: '0 15px', borderRadius: 13, border: `1.5px solid ${colors.inputBorder}`, color: colors.ink, background: '#FFF', fontFamily: 'inherit', boxSizing: 'border-box', width: '100%' },
+        style: { minHeight: 64, fontSize: 21, padding: '0 15px', borderRadius: 13, border: `1.5px solid ${colors.inputBorder}`, color: colors.ink, background: '#FFF', fontFamily: 'system-ui, -apple-system, Roboto, sans-serif', boxSizing: 'border-box', width: '100%' },
       })}
     </View>
   );
@@ -108,12 +119,31 @@ export function DateField({ label, value, onChange }: { label: string; value: st
   return <Field label={`${label} (RRRR-MM-DD)`} value={value} onChange={onChange} placeholder="2026-12-24" />;
 }
 
-export function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  if (Platform.OS === 'web') return <WebPicker type="time" label={label} value={value} onChange={onChange} />;
-  return <Field label={`${label} (GG:MM)`} value={value} onChange={onChange} placeholder="10:00" />;
+/** Wybór godziny kafelkami. Godzina spoza listy (np. ze starej rezerwacji) jest pokazana jako dodatkowy kafelek. */
+export function TimeGrid({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const options = hourOptions.includes(value) || !value ? hourOptions : [value, ...hourOptions];
+  return (
+    <View style={{ gap: 7 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text style={st.label}>{label}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {options.map(h => (
+          <Pressable
+            key={h}
+            accessibilityRole="radio"
+            accessibilityLabel={`${label}: ${h}`}
+            accessibilityState={{ checked: h === value }}
+            onPress={() => onChange(h)}
+            style={({ pressed }) => [st.hour, h === value && { backgroundColor: colors.green, borderColor: colors.green }, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={[st.hourText, h === value && { color: colors.white }]}>{h}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
 }
 
-export function Tile({ label, sub, active, onPress, disabled = false, style, leading, activeColor, tint, borderColor }: {
+export function Tile({ label, sub, active, onPress, disabled = false, style, leading, activeColor, tint }: {
   label: string; sub?: string; active?: boolean; onPress: () => void; disabled?: boolean; style?: ViewStyle;
   /** element po lewej, np. kółko psa albo znaczek boksu */
   leading?: React.ReactNode;
@@ -121,7 +151,6 @@ export function Tile({ label, sub, active, onPress, disabled = false, style, lea
   activeColor?: string;
   /** kolor tła w stanie zwykłym */
   tint?: string;
-  borderColor?: string;
 }) {
   return (
     <Pressable
@@ -134,9 +163,8 @@ export function Tile({ label, sub, active, onPress, disabled = false, style, lea
         st.tile,
         leading ? st.tileRow : null,
         tint ? { backgroundColor: tint } : null,
-        borderColor ? { borderColor } : null,
         active && st.tileActive,
-        active && activeColor ? { backgroundColor: activeColor, borderColor: activeColor } : null,
+        active && activeColor ? { backgroundColor: activeColor } : null,
         disabled && st.tileDisabled,
         pressed && { opacity: 0.8 },
         style,
@@ -180,32 +208,6 @@ export function DogAvatars({ dogs, size = 36 }: { dogs: Pick<Dog, 'id' | 'name' 
   );
 }
 
-/** Wybór koloru psa. */
-export function DogColorPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-  return (
-    <View style={{ gap: 7 }}>
-      <Text style={st.label}>Kolor psa</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {dogPalette.map(c => {
-          const on = c.id === value;
-          return (
-            <Pressable
-              key={c.id}
-              accessibilityRole="radio"
-              accessibilityLabel={`Kolor ${c.name}`}
-              accessibilityState={{ checked: on }}
-              onPress={() => onChange(c.id)}
-              style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.hex, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 4 : 0, borderColor: colors.ink }}
-            >
-              {on ? <Text style={{ color: colors.white, fontSize: 20, fontWeight: '900' }}>✓</Text> : null}
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
 export const Panel = ({ children, style }: { children: React.ReactNode; style?: ViewStyle }) => <View style={[st.panel, style]}>{children}</View>;
 export const H1 = ({ children }: { children: React.ReactNode }) => <Text style={st.h1} accessibilityRole="header">{children}</Text>;
 export const H2 = ({ children }: { children: React.ReactNode }) => <Text style={st.h2} accessibilityRole="header">{children}</Text>;
@@ -215,31 +217,33 @@ export const Warning = ({ children }: { children: React.ReactNode }) => <Text st
 export const Row = ({ children, style }: { children: React.ReactNode; style?: ViewStyle }) => <View style={[st.row, style]}>{children}</View>;
 
 export const st = StyleSheet.create({
-  header: { backgroundColor: colors.green, paddingHorizontal: 20, paddingBottom: 14 },
-  back: { alignSelf: 'flex-start', paddingVertical: 4, marginBottom: 4 },
-  backText: { color: colors.white, fontSize: 18, fontWeight: '700' },
-  brand: { fontSize: 22, fontWeight: '900', color: colors.white },
-  sub: { fontSize: 15, color: '#DDECE4', marginTop: 2 },
+  header: { backgroundColor: colors.green, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 52, paddingLeft: 10, paddingRight: 16, borderRadius: 14, backgroundColor: colors.white },
+  backText: { color: colors.green, fontSize: 20, fontWeight: '800' },
+  headerTitle: { flex: 1, fontSize: 24, lineHeight: 30, fontWeight: '900', color: colors.white },
   body: { padding: 16, paddingBottom: 40 },
   inner: { gap: 14, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  h1: { fontSize: 28, fontWeight: '900', color: colors.ink },
-  h2: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  h3: { fontSize: 19, fontWeight: '800', color: colors.ink },
-  note: { fontSize: 17, color: colors.muted, lineHeight: 25 },
-  warning: { fontSize: 17, color: colors.warning, lineHeight: 25, fontWeight: '600' },
-  panel: { backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 12 },
-  btn: { backgroundColor: colors.green, borderRadius: 15, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center', alignItems: 'center' },
+  h1: { fontSize: 30, lineHeight: 37, fontWeight: '900', color: colors.ink },
+  h2: { fontSize: 24, lineHeight: 31, fontWeight: '800', color: colors.ink },
+  h3: { fontSize: 21, lineHeight: 28, fontWeight: '800', color: colors.ink },
+  note: { fontSize: 19, color: colors.muted, lineHeight: 28 },
+  warning: { fontSize: 19, color: colors.warning, lineHeight: 28, fontWeight: '600' },
+  footer: { paddingHorizontal: 16, paddingTop: 14, backgroundColor: colors.bg, boxShadow: '0 -3px 14px rgba(16,40,28,0.10)' },
+  panel: { backgroundColor: colors.white, borderRadius: 20, boxShadow: softShadow, padding: 16, gap: 12 },
+  btn: { backgroundColor: colors.green, borderRadius: 16, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center', alignItems: 'center' },
   btnOutline: { backgroundColor: colors.white, borderColor: colors.green, borderWidth: 2 },
   btnDanger: { backgroundColor: colors.red },
-  btnText: { color: colors.white, fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  btnText: { color: colors.white, fontSize: 21, fontWeight: '800', textAlign: 'center' },
   field: { gap: 7 },
-  label: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  input: { backgroundColor: colors.white, borderColor: colors.inputBorder, borderWidth: 1.5, borderRadius: 13, minHeight: 60, paddingHorizontal: 15, fontSize: 19, color: colors.ink },
-  tile: { borderWidth: 1.5, borderColor: '#9DB7A7', backgroundColor: colors.white, borderRadius: 13, minHeight: 58, padding: 9, justifyContent: 'center', alignItems: 'center' },
+  label: { fontSize: 19, fontWeight: '700', color: colors.ink },
+  input: { backgroundColor: colors.white, borderColor: colors.inputBorder, borderWidth: 1.5, borderRadius: 13, minHeight: 64, paddingHorizontal: 15, fontSize: 21, color: colors.ink },
+  tile: { backgroundColor: colors.white, boxShadow: softShadow, borderRadius: 16, minHeight: 64, padding: 10, justifyContent: 'center', alignItems: 'center' },
+  hour: { width: '23.5%', minHeight: 56, borderRadius: 12, borderWidth: 1.5, borderColor: '#9DB7A7', backgroundColor: colors.white, justifyContent: 'center', alignItems: 'center' },
+  hourText: { fontSize: 20, fontWeight: '700', color: colors.ink },
   tileRow: { flexDirection: 'row', justifyContent: 'flex-start', gap: 12, paddingHorizontal: 12 },
-  tileActive: { backgroundColor: colors.green, borderColor: colors.green },
-  tileDisabled: { backgroundColor: colors.disabled, borderColor: '#C7CDC8' },
-  tileText: { color: colors.ink, fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  tileSub: { color: colors.muted, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 2 },
+  tileActive: { backgroundColor: colors.green },
+  tileDisabled: { backgroundColor: colors.disabled, boxShadow: 'none' },
+  tileText: { color: colors.ink, fontSize: 20, fontWeight: '700', textAlign: 'center' },
+  tileSub: { color: colors.muted, fontSize: 17, lineHeight: 23, fontWeight: '600', textAlign: 'center', marginTop: 2 },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
 });

@@ -71,6 +71,10 @@ export const displayDay = (key: string) => {
   return `${weekdays[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 };
 
+/** Jak displayDay, ale bez roku, gdy to bieżący rok – krócej się czyta: „poniedziałek, 28 grudnia”. */
+export const displayDayBrief = (key: string, now = today()) =>
+  key.slice(0, 4) === now.slice(0, 4) ? displayDay(key).replace(/ \d{4}$/, '') : displayDay(key);
+
 /** np. „16.11.2026, 10:00” */
 export const displayDate = (iso: string) => {
   const d = new Date(iso);
@@ -92,3 +96,6 @@ export const plural = (n: number, one: string, few: string, many: string) => {
 
 /** 1234.5 → „1234,50 zł” */
 export const pln = (n: number) => `${n.toFixed(2).replace('.', ',')} zł`;
+
+/** Godziny przyjazdu i odbioru do wyboru: od 08:30 do 20:30 co 30 minut. */
+export const hourOptions = Array.from({ length: 25 }, (_, i) => `${pad(8 + Math.floor((i + 1) / 2))}:${i % 2 ? '00' : '30'}`);
