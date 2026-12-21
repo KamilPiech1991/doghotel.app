@@ -41,7 +41,7 @@ export default function Calendar() {
         {kennelNumbers(db).map(k => {
           const bs = list.filter(b => b.kennel === k);
           return (
-            <Panel key={k} style={{ backgroundColor: kennelColor(k).light, borderColor: kennelColor(k).strong, borderLeftWidth: 8, padding: 12, gap: 8 }}>
+            <Panel key={k} style={{ backgroundColor: kennelColor(k).light, padding: 12, gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <KennelBadge n={k} />
                 <H3>Boks {k} · {bs.length ? 'zajęty' : 'wolny'}</H3>
@@ -89,7 +89,7 @@ export default function Calendar() {
                     accessibilityRole="button"
                     accessibilityLabel={b ? `Boks ${k}, ${displayDay(d)}: ${dogNames(db, b)}` : `Boks ${k}, ${displayDay(d)}: wolny`}
                     onPress={() => (b ? router.push(`/pobyt/${b.id}`) : onNew(k, d))}
-                    style={{ flex: 1, minHeight: 44, borderRadius: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: b ? (firstDog ? dogColor(firstDog).hex : kc.strong) : kc.light, borderWidth: b ? 2 : 1, borderColor: b ? kc.strong : kc.border }}
+                    style={{ flex: 1, minHeight: 44, borderRadius: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: b ? (firstDog ? dogColor(firstDog).hex : kc.strong) : kc.light }}
                   >
                     <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: '900', color: colors.white }}>{b ? dogNames(db, b).charAt(0) : ''}</Text>
                   </Pressable>

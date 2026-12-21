@@ -56,7 +56,7 @@ Kopia zapasowa: Supabase w planie darmowym nie robi kopii do pobrania – co jak
 
 ## Funkcje
 
-- **Start:** duże kafelki (Dodaj psa głosem, Dodaj ręcznie, Boksy, Klienci, Dawne pobyty) i lista na dziś. Bez dolnego menu –
+- **Start:** duże kafelki (Dodaj ręcznie, Boksy, Klienci, Dawne pobyty), lista na dziś i „Dodaj psa głosem” przypięte na dole, pod kciukiem. Bez dolnego menu –
   na każdym innym ekranie jest jeden duży przycisk powrotu. Projekt dla osób 65+: tekst min. ok. 17 px, przyciski min. 48 px.
 - **Dodaj ręcznie:** jedno pytanie na ekran: pies → przyjazd → odbiór → sprawdź i zapisz.
 - **Kalendarz:** widok dnia (boksy 1–9) i tygodnia (siatka boks × dzień); dotknięcie wolnego pola tworzy rezerwację.

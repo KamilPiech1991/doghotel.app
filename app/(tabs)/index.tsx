@@ -6,7 +6,7 @@ import { displayDay, localTime, plural, today } from '../../src/lib/dates';
 import { Booking } from '../../src/lib/types';
 import { Button, H2, KennelBadge, Note, Panel, Screen, Tile } from '../../src/ui/components';
 import { Icon, IconName } from '../../src/ui/Icon';
-import { colors } from '../../src/ui/theme';
+import { colors, softShadow } from '../../src/ui/theme';
 
 /** Duży kafelek menu: ikona, jedno-dwa słowa i krótka podpowiedź. Każdy ma swój kolor, żeby łatwo go zapamiętać. */
 function MenuTile({ icon, label, sub, bg, accent, onPress }: { icon: IconName; label: string; sub: string; bg: string; accent: string; onPress: () => void }) {
@@ -15,7 +15,7 @@ function MenuTile({ icon, label, sub, bg, accent, onPress }: { icon: IconName; l
       accessibilityRole="button"
       accessibilityLabel={`${label}. ${sub}`}
       onPress={onPress}
-      style={({ pressed }) => ({ flexGrow: 1, flexBasis: '46%', minHeight: 148, borderRadius: 22, padding: 16, gap: 6, justifyContent: 'space-between', backgroundColor: bg, borderWidth: 2, borderColor: accent, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ flexGrow: 1, flexBasis: '46%', minHeight: 148, borderRadius: 22, padding: 16, gap: 6, justifyContent: 'space-between', backgroundColor: bg, boxShadow: softShadow, opacity: pressed ? 0.8 : 1 })}
     >
       <Icon name={icon} size={44} color={accent} />
       <View>
@@ -36,23 +36,26 @@ export default function Start() {
     <Tile key={b.id} leading={<KennelBadge n={b.kennel} size={48} />} label={dogNames(db, b)} sub={`${what} o ${localTime(time)}`} onPress={() => router.push(`/pobyt/${b.id}`)} />
   );
 
-  return (
-    <Screen>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Dodaj psa głosem. Powiedz imię i termin"
-        onPress={() => router.push('/glos')}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 136, borderRadius: 24, padding: 18, backgroundColor: colors.green, opacity: pressed ? 0.85 : 1 })}
-      >
-        <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="mic" size={54} color={colors.green} />
-        </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ fontSize: 27, lineHeight: 33, fontWeight: '900', color: colors.white }}>Dodaj psa głosem</Text>
-          <Text style={{ fontSize: 19, lineHeight: 25, fontWeight: '600', color: '#E3F1E8' }}>Powiedz imię i termin</Text>
-        </View>
-      </Pressable>
+  // Najważniejsza czynność na dole, zawsze widoczna i pod kciukiem.
+  const voice = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Dodaj psa głosem. Powiedz imię i termin"
+      onPress={() => router.push('/glos')}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 112, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 18, backgroundColor: colors.green, opacity: pressed ? 0.85 : 1 })}
+    >
+      <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="mic" size={50} color={colors.green} />
+      </View>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={{ fontSize: 27, lineHeight: 33, fontWeight: '900', color: colors.white }}>Dodaj psa głosem</Text>
+        <Text style={{ fontSize: 19, lineHeight: 25, fontWeight: '600', color: '#E3F1E8' }}>Powiedz imię i termin</Text>
+      </View>
+    </Pressable>
+  );
 
+  return (
+    <Screen footer={voice}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         <MenuTile icon="pencil" label="Dodaj ręcznie" sub="Krok po kroku" bg="#FFF6DD" accent="#8A5A00" onPress={() => router.push('/pobyt/nowy')} />
         <MenuTile icon="kennel" label="Boksy" sub={`Zajęte ${occupiedKennelsAt(db)} z ${db.settings.kennelCount}`} bg="#E4F0FF" accent="#1D4ED8" onPress={() => router.navigate('/kalendarz')} />

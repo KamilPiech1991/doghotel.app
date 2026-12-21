@@ -119,7 +119,7 @@ export function StayWizard({ preset = {} }: { preset?: StayPreset }) {
             {pickKennel ? (
               <Row style={{ justifyContent: 'space-between' }}>
                 {kennelNumbers(db).map(k => (
-                  <Tile key={k} label={`Boks ${k}`} sub={free.includes(k) ? 'wolny' : 'zajęty'} disabled={!free.includes(k)} active={kennel === k} tint={kennelColor(k).light} borderColor={kennelColor(k).strong} activeColor={kennelColor(k).strong} onPress={() => { setKennel(k); setPickKennel(false); }} style={{ width: '31%' }} />
+                  <Tile key={k} label={`Boks ${k}`} sub={free.includes(k) ? 'wolny' : 'zajęty'} disabled={!free.includes(k)} active={kennel === k} tint={kennelColor(k).light} activeColor={kennelColor(k).strong} onPress={() => { setKennel(k); setPickKennel(false); }} style={{ width: '31%' }} />
                 ))}
               </Row>
             ) : null}

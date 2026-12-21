@@ -3,7 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Icon } from './Icon';
-import { colors } from './theme';
+import { colors, softShadow } from './theme';
 import { dogColor, kennelColor } from '../lib/colors';
 import { hourOptions } from '../lib/dates';
 import { Dog } from '../lib/types';
@@ -29,13 +29,16 @@ export function AppHeader({ title, back, home, onBack }: { title?: string; back?
   );
 }
 
-export function Screen({ children, title, back, home, onBack }: { children: React.ReactNode; title?: string; back?: boolean; home?: boolean; onBack?: () => void }) {
+export function Screen({ children, title, back, home, onBack, footer }: { children: React.ReactNode; footer?: React.ReactNode; title?: string; back?: boolean; home?: boolean; onBack?: () => void }) {
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppHeader title={title} back={back} home={home} onBack={onBack} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={st.body}>
         <View style={st.inner}>{children}</View>
       </ScrollView>
+      {/* footer: przypięty do dołu, zawsze pod kciukiem */}
+      {footer ? <View style={[st.footer, { paddingBottom: insets.bottom + 14 }]}><View style={st.inner}>{footer}</View></View> : null}
     </View>
   );
 }
@@ -130,7 +133,7 @@ export function TimeGrid({ label, value, onChange }: { label: string; value: str
             accessibilityLabel={`${label}: ${h}`}
             accessibilityState={{ checked: h === value }}
             onPress={() => onChange(h)}
-            style={({ pressed }) => [st.hour, h === value && st.tileActive, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [st.hour, h === value && { backgroundColor: colors.green, borderColor: colors.green }, pressed && { opacity: 0.8 }]}
           >
             <Text style={[st.hourText, h === value && { color: colors.white }]}>{h}</Text>
           </Pressable>
@@ -140,7 +143,7 @@ export function TimeGrid({ label, value, onChange }: { label: string; value: str
   );
 }
 
-export function Tile({ label, sub, active, onPress, disabled = false, style, leading, activeColor, tint, borderColor }: {
+export function Tile({ label, sub, active, onPress, disabled = false, style, leading, activeColor, tint }: {
   label: string; sub?: string; active?: boolean; onPress: () => void; disabled?: boolean; style?: ViewStyle;
   /** element po lewej, np. kółko psa albo znaczek boksu */
   leading?: React.ReactNode;
@@ -148,7 +151,6 @@ export function Tile({ label, sub, active, onPress, disabled = false, style, lea
   activeColor?: string;
   /** kolor tła w stanie zwykłym */
   tint?: string;
-  borderColor?: string;
 }) {
   return (
     <Pressable
@@ -161,9 +163,8 @@ export function Tile({ label, sub, active, onPress, disabled = false, style, lea
         st.tile,
         leading ? st.tileRow : null,
         tint ? { backgroundColor: tint } : null,
-        borderColor ? { borderColor } : null,
         active && st.tileActive,
-        active && activeColor ? { backgroundColor: activeColor, borderColor: activeColor } : null,
+        active && activeColor ? { backgroundColor: activeColor } : null,
         disabled && st.tileDisabled,
         pressed && { opacity: 0.8 },
         style,
@@ -227,7 +228,8 @@ export const st = StyleSheet.create({
   h3: { fontSize: 21, lineHeight: 28, fontWeight: '800', color: colors.ink },
   note: { fontSize: 19, color: colors.muted, lineHeight: 28 },
   warning: { fontSize: 19, color: colors.warning, lineHeight: 28, fontWeight: '600' },
-  panel: { backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 12 },
+  footer: { paddingHorizontal: 16, paddingTop: 14, backgroundColor: colors.bg, boxShadow: '0 -3px 14px rgba(16,40,28,0.10)' },
+  panel: { backgroundColor: colors.white, borderRadius: 20, boxShadow: softShadow, padding: 16, gap: 12 },
   btn: { backgroundColor: colors.green, borderRadius: 16, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center', alignItems: 'center' },
   btnOutline: { backgroundColor: colors.white, borderColor: colors.green, borderWidth: 2 },
   btnDanger: { backgroundColor: colors.red },
@@ -235,12 +237,12 @@ export const st = StyleSheet.create({
   field: { gap: 7 },
   label: { fontSize: 19, fontWeight: '700', color: colors.ink },
   input: { backgroundColor: colors.white, borderColor: colors.inputBorder, borderWidth: 1.5, borderRadius: 13, minHeight: 64, paddingHorizontal: 15, fontSize: 21, color: colors.ink },
-  tile: { borderWidth: 1.5, borderColor: '#9DB7A7', backgroundColor: colors.white, borderRadius: 13, minHeight: 64, padding: 10, justifyContent: 'center', alignItems: 'center' },
+  tile: { backgroundColor: colors.white, boxShadow: softShadow, borderRadius: 16, minHeight: 64, padding: 10, justifyContent: 'center', alignItems: 'center' },
   hour: { width: '23.5%', minHeight: 56, borderRadius: 12, borderWidth: 1.5, borderColor: '#9DB7A7', backgroundColor: colors.white, justifyContent: 'center', alignItems: 'center' },
   hourText: { fontSize: 20, fontWeight: '700', color: colors.ink },
   tileRow: { flexDirection: 'row', justifyContent: 'flex-start', gap: 12, paddingHorizontal: 12 },
-  tileActive: { backgroundColor: colors.green, borderColor: colors.green },
-  tileDisabled: { backgroundColor: colors.disabled, borderColor: '#C7CDC8' },
+  tileActive: { backgroundColor: colors.green },
+  tileDisabled: { backgroundColor: colors.disabled, boxShadow: 'none' },
   tileText: { color: colors.ink, fontSize: 20, fontWeight: '700', textAlign: 'center' },
   tileSub: { color: colors.muted, fontSize: 17, lineHeight: 23, fontWeight: '600', textAlign: 'center', marginTop: 2 },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

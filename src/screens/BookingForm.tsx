@@ -155,7 +155,7 @@ export function BookingForm({ bookingId }: { bookingId: string }) {
         {kennelNumbers(db).map(k => {
           const isFree = free.includes(k);
           const c = kennelColor(k);
-          return <Tile key={k} label={`Boks ${k}`} sub={intervalOk ? (isFree ? 'wolny' : 'zajęty') : '—'} tint={c.light} borderColor={c.strong} activeColor={c.strong} active={kennel === k} disabled={!isFree} onPress={() => setKennel(k)} style={{ width: '31%', borderWidth: kennel === k ? 3 : 2 }} />;
+          return <Tile key={k} label={`Boks ${k}`} sub={intervalOk ? (isFree ? 'wolny' : 'zajęty') : '—'} tint={c.light} activeColor={c.strong} active={kennel === k} disabled={!isFree} onPress={() => setKennel(k)} style={{ width: '31%' }} />;
         })}
       </Row>
       {kennelTaken ? <Warning>Wybrany boks {kennel} jest zajęty w tym terminie – wybierz inny.</Warning> : null}

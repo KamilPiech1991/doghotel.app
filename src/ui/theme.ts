@@ -13,3 +13,6 @@ export const colors = {
   warning: '#93511A',
   white: '#FFFFFF',
 };
+
+/** Delikatny cień kafelków i kart (zamiast konturu). */
+export const softShadow = '0 1px 3px rgba(16,40,28,0.10), 0 5px 16px rgba(16,40,28,0.10)';
