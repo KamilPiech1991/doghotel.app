@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalsOn, bookingsOnDay, conflicts, freeKennels, isKennelFree, occupiedKennelsAt, validateBooking } from '../booking';
+import { arrivalsOn, bookingsOnDay, conflicts, freeKennels, isKennelFree, occupiedKennelsAt, validateBooking, kennelSchedule } from '../booking';
 import { emptyDb } from '../data';
 import { parseLocal } from '../dates';
 import { Booking, DB } from '../types';
@@ -71,5 +71,22 @@ describe('walidacja rezerwacji', () => {
     const db = withBooking({});
     expect(validateBooking(db, { ownerId: 'o1', dogIds: ['d9'], kennel: 1, arrival: null, departure: null }).length).toBe(2);
     expect(validateBooking(db, { ownerId: 'o1', dogIds: ['d1'], kennel: 1, arrival: at('2026-12-11', '10:00'), departure: at('2026-12-12', '10:00') })[0]).toMatch(/zajęty/);
+  });
+});
+
+describe('harmonogram boksu', () => {
+  const days = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
+
+  it('łączy dni jednego pobytu w pasek, wolne dni zostawia osobno', () => {
+    expect(kennelSchedule(withBooking({}), 1, days).map(s => [s.from, s.days, s.booking?.id ?? null])).toEqual([
+      ['2026-12-09', 1, null], ['2026-12-10', 3, 'b1'], ['2026-12-13', 1, null],
+    ]);
+    expect(kennelSchedule(withBooking({ status: 'cancelled' }), 1, days).every(s => !s.booking)).toBe(true);
+  });
+
+  it('w dniu zmiany psów pokazuje przyjeżdżającego', () => {
+    const db = withBooking({});
+    db.bookings.push({ ...db.bookings[0], id: 'b2', arrival: at('2026-12-12', '16:00'), departure: at('2026-12-14', '10:00') });
+    expect(kennelSchedule(db, 1, days).map(s => [s.days, s.booking?.id ?? null])).toEqual([[1, null], [2, 'b1'], [2, 'b2']]);
   });
 });

@@ -2,33 +2,39 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../../src/store';
-import { bookingsOnDay, dogNames, kennelNumbers } from '../../src/lib/booking';
-import { displayDate, displayDay, displayShort, plusDays, today, weekdayShort, weekStart } from '../../src/lib/dates';
+import { bookingsOnDay, dogNames, kennelNumbers, kennelSchedule } from '../../src/lib/booking';
+import { displayDate, displayDay, displayDayBrief, displayShort, localDateKey, plusDays, today, weekdayShort, weekStart } from '../../src/lib/dates';
 import { statusLabel } from '../../src/lib/types';
-import { Button, DateField, DogAvatars, H2, H3, KennelBadge, Note, Panel, Row, Screen, Tile } from '../../src/ui/components';
+import { Button, DateField, DogAvatars, H3, KennelBadge, Note, Panel, Row, Screen, Tile } from '../../src/ui/components';
 import { dogColor, kennelColor } from '../../src/lib/colors';
 import { colors } from '../../src/ui/theme';
 
 export default function Calendar() {
   const { db } = useStore();
-  const [mode, setMode] = useState<'day' | 'week'>('day');
+  const [mode, setMode] = useState<'day' | 'week'>('week');
   const [day, setDay] = useState(today());
   const step = mode === 'day' ? 1 : 7;
   const newAt = (kennel: number, date: string) => router.push(`/pobyt/nowy?kennel=${kennel}&date=${date}`);
 
+  const week = Array.from({ length: 7 }, (_, i) => plusDays(weekStart(day), i));
+  const isNow = mode === 'day' ? day === today() : week.includes(today());
+
   return (
-    <Screen home title="Boksy">
+    <Screen home title="Kalendarz pobytów">
       <Row>
-        <Tile label="Dzień" active={mode === 'day'} onPress={() => setMode('day')} style={{ flex: 1 }} />
         <Tile label="Tydzień" active={mode === 'week'} onPress={() => setMode('week')} style={{ flex: 1 }} />
+        <Tile label="Jeden dzień" active={mode === 'day'} onPress={() => setMode('day')} style={{ flex: 1 }} />
       </Row>
-      <Row>
-        <Button title="‹" kind="outline" onPress={() => setDay(plusDays(day, -step))} style={{ flex: 1 }} />
-        <Button title="Dziś" kind="outline" onPress={() => setDay(today())} style={{ flex: 2 }} />
-        <Button title="›" kind="outline" onPress={() => setDay(plusDays(day, step))} style={{ flex: 1 }} />
-      </Row>
-      <DateField label="Przejdź do dnia" value={day} onChange={v => v && setDay(v)} />
-      {mode === 'day' ? renderDay(day, newAt) : renderWeek(day, newAt, d => { setDay(d); setMode('day'); })}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Button title="‹" label={mode === 'day' ? 'Poprzedni dzień' : 'Poprzedni tydzień'} kind="outline" onPress={() => setDay(plusDays(day, -step))} style={{ width: 64 }} />
+        <Text style={{ flex: 1, textAlign: 'center', fontSize: 21, lineHeight: 28, fontWeight: '900', color: colors.ink }}>
+          {mode === 'day' ? displayDayBrief(day) : `${displayShort(week[0])} – ${displayShort(week[6])}`}
+        </Text>
+        <Button title="›" label={mode === 'day' ? 'Następny dzień' : 'Następny tydzień'} kind="outline" onPress={() => setDay(plusDays(day, step))} style={{ width: 64 }} />
+      </View>
+      {!isNow ? <Button title="Pokaż dzisiaj" kind="outline" onPress={() => setDay(today())} /> : null}
+      {mode === 'day' ? renderDay(day, newAt) : renderWeek(week, newAt, d => { setDay(d); setMode('day'); })}
+      <DateField label="Przejdź do innego dnia" value={day} onChange={v => v && setDay(v)} />
     </Screen>
   );
 
@@ -36,7 +42,6 @@ export default function Calendar() {
     const list = bookingsOnDay(db, day);
     return (
       <>
-        <H2>{displayDay(day)}</H2>
         <Note>Zajęte: {new Set(list.map(b => b.kennel)).size} z {db.settings.kennelCount}</Note>
         {kennelNumbers(db).map(k => {
           const bs = list.filter(b => b.kennel === k);
@@ -57,48 +62,46 @@ export default function Calendar() {
     );
   }
 
-  function renderWeek(day: string, onNew: (k: number, d: string) => void, onPickDay: (d: string) => void) {
-    const start = weekStart(day);
-    const days = Array.from({ length: 7 }, (_, i) => plusDays(start, i));
-    const perDay = days.map(d => bookingsOnDay(db, d));
+  function renderWeek(days: string[], onNew: (k: number, d: string) => void, onPickDay: (d: string) => void) {
     const t = today();
     return (
       <>
-        <H2>{displayShort(days[0])} – {displayShort(days[6])}</H2>
-        <Note>Dotknij zajętego pola, aby otworzyć pobyt, albo wolnego, aby zarezerwować.</Note>
-        <Panel style={{ padding: 8, gap: 4 }}>
-          <View style={{ flexDirection: 'row', gap: 3 }}>
-            <View style={{ width: 34 }} />
+        <Panel style={{ padding: 8, gap: 6 }}>
+          <View style={{ flexDirection: 'row' }}>
+            <View style={{ width: 40 }} />
             {days.map(d => (
-              <Pressable key={d} onPress={() => onPickDay(d)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: 8, backgroundColor: d === t ? colors.greenLight : undefined }} accessibilityRole="button" accessibilityLabel={`Pokaż dzień ${displayDay(d)}`}>
-                <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{weekdayShort(d)}</Text>
-                <Text style={{ fontSize: 17, color: colors.muted }}>{Number(d.slice(8))}</Text>
+              <Pressable key={d} onPress={() => onPickDay(d)} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: d === t ? colors.green : undefined }} accessibilityRole="button" accessibilityLabel={`Pokaż dzień ${displayDay(d)}`}>
+                <Text style={{ fontSize: 18, fontWeight: '800', color: d === t ? colors.white : colors.ink }}>{weekdayShort(d)}</Text>
+                <Text style={{ fontSize: 18, fontWeight: '600', color: d === t ? colors.white : colors.muted }}>{Number(d.slice(8))}</Text>
               </Pressable>
             ))}
           </View>
           {kennelNumbers(db).map(k => (
-            <View key={k} style={{ flexDirection: 'row', gap: 3 }}>
-              <View style={{ width: 34, justifyContent: 'center' }}><KennelBadge n={k} size={30} /></View>
-              {days.map((d, i) => {
-                const b = perDay[i].find(x => x.kennel === k);
+            <View key={k} style={{ flexDirection: 'row' }}>
+              <View style={{ width: 40, justifyContent: 'center' }}><KennelBadge n={k} size={34} /></View>
+              {/* szerokość w % siódmej części tygodnia, żeby paski trafiały równo w kolumny dni */}
+              <View style={{ flex: 1, flexDirection: 'row' }}>
+              {kennelSchedule(db, k, days).map(({ from, days: n, booking: b }) => {
                 const firstDog = b ? db.dogs.find(d => d.id === b.dogIds[0]) : undefined;
-                const kc = kennelColor(k);
+                const name = b ? dogNames(db, b) : '';
                 return (
-                  <Pressable
-                    key={d}
-                    accessibilityRole="button"
-                    accessibilityLabel={b ? `Boks ${k}, ${displayDay(d)}: ${dogNames(db, b)}` : `Boks ${k}, ${displayDay(d)}: wolny`}
-                    onPress={() => (b ? router.push(`/pobyt/${b.id}`) : onNew(k, d))}
-                    style={{ flex: 1, minHeight: 44, borderRadius: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: b ? (firstDog ? dogColor(firstDog).hex : kc.strong) : kc.light }}
-                  >
-                    <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: '900', color: colors.white }}>{b ? dogNames(db, b).charAt(0) : ''}</Text>
-                  </Pressable>
+                  <View key={from} style={{ width: `${(n / 7) * 100}%`, paddingHorizontal: 1.5 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={b ? `Boks ${k}: ${name}, do ${displayDay(localDateKey(b.departure))}` : `Boks ${k}, ${displayDay(from)}: wolny`}
+                      onPress={() => (b ? router.push(`/pobyt/${b.id}`) : onNew(k, from))}
+                      style={{ minHeight: 50, borderRadius: 10, justifyContent: 'center', paddingHorizontal: b ? 5 : 0, backgroundColor: b ? (firstDog ? dogColor(firstDog).hex : kennelColor(k).strong) : kennelColor(k).light }}
+                    >
+                      <Text numberOfLines={1} style={{ fontSize: n > 1 ? 19 : 16, fontWeight: '800', textAlign: 'center', color: colors.white }}>{name}</Text>
+                    </Pressable>
+                  </View>
                 );
               })}
+              </View>
             </View>
           ))}
         </Panel>
-        <Note>Wiersz = boks w swoim kolorze. Zajęte pole ma kolor psa i pierwszą literę jego imienia. Jasne pole jest wolne.</Note>
+        <Note>Dotknij imienia, żeby zobaczyć pobyt. Dotknij pustego pola, żeby dodać nowy.</Note>
       </>
     );
   }
