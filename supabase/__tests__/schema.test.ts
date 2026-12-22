@@ -96,6 +96,19 @@ describe('schemat Supabase', () => {
     expect(await staff(`select * from dogs where id = 'd2'`)).toHaveLength(0);
   });
 
+  it('nowy pies bez danych: pobyt bez ceny, potem przeniesienie do istniejącego klienta i usunięcie karty zastępczej', async () => {
+    await staff(`insert into owners (id, name) values ('tmp', 'Właściciel psa Burek – do uzupełnienia')`);
+    await staff(`insert into dogs (id, owner_id, name, size, notes) values ('nd', 'tmp', 'Burek', 'medium', 'Do uzupełnienia: wielkość psa')`);
+    await staff(`insert into bookings (id, owner_id, dog_ids, kennel, arrival, departure, total) values ('nb', 'tmp', '{nd}', 5, '2026-12-10 10:00+01', '2026-12-12 14:00+01', null)`);
+    // kolejność jak w aplikacji: pies, pobyt (upsert), karta zastępcza
+    await staff(`update dogs set owner_id = 'o1', size = 'large', notes = null where id = 'nd'`);
+    await staff(`insert into bookings (id, owner_id, dog_ids, kennel, arrival, departure, total) values ('nb', 'o1', '{nd}', 5, '2026-12-10 10:00+01', '2026-12-12 14:00+01', 300)
+                 on conflict (id) do update set owner_id = excluded.owner_id, total = excluded.total`);
+    await staff(`delete from owners where id = 'tmp'`);
+    expect(await staff(`select owner_id, total::float from bookings where id = 'nb'`)).toEqual([{ owner_id: 'o1', total: 300 }]);
+    expect(await staff(`select owner_id from dogs where id = 'nd'`)).toEqual([{ owner_id: 'o1' }]);
+  });
+
   it('dopisuje wpłaty atomowo i tylko dla personelu', async () => {
     await booking('b1', 1, '2026-12-10 10:00+01', '2026-12-12 14:00+01');
     await staff(`select add_payment('b1', 50.5)`);

@@ -59,6 +59,9 @@ Kopia zapasowa: Supabase w planie darmowym nie robi kopii do pobrania – co jak
 - **Start:** duże kafelki (Dodaj ręcznie, Klienci, Dawne pobyty, Ustawienia), lista na dziś, a na dole, pod kciukiem, przypięte „Kalendarz pobytów” i „Dodaj psa głosem”. Bez dolnego menu –
   na każdym innym ekranie jest jeden duży przycisk powrotu. Projekt dla osób 65+: tekst min. ok. 17 px, przyciski min. 48 px.
 - **Dodaj ręcznie:** jedno pytanie na ekran: pies → przyjazd → odbiór → sprawdź i zapisz.
+- **Nowy pies bez kartoteki:** głosem albo ręcznie wystarczy imię – pobyt od razu trafia do kalendarza, a aplikacja przypomina
+  (raz dziennie oknem i stale żółtym kafelkiem na Starcie), żeby uzupełnić dane. Cena liczy się po podaniu wielkości psa.
+  Znacznik to tekst „do uzupełnienia” w nazwie klienta i uwagach psa (`src/lib/incomplete.ts`), bez zmian w bazie.
 - **Kalendarz pobytów:** harmonogram tygodnia (boks × dzień, pobyt jako pasek z imieniem psa) albo jeden dzień;
   dotknięcie pustego pola dodaje pobyt.
 - **Historia:** wszystkie pobyty od początku (także zakończone i anulowane), wyszukiwanie, filtry, miesiące,

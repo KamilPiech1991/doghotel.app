@@ -1,9 +1,12 @@
-import { router } from 'expo-router';
+import { useCallback } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useStore } from '../../src/store';
 import { arrivalsOn, departuresOn, dogNames, occupiedKennelsAt } from '../../src/lib/booking';
 import { displayDay, localTime, plural, today } from '../../src/lib/dates';
+import { bookingNeedsData, incompleteList, reminder } from '../../src/lib/incomplete';
 import { Booking } from '../../src/lib/types';
+import { confirm } from '../../src/ui/dialog';
 import { Button, H2, KennelBadge, Note, Panel, Screen, Tile } from '../../src/ui/components';
 import { Icon, IconName } from '../../src/ui/Icon';
 import { colors, softShadow } from '../../src/ui/theme';
@@ -31,9 +34,21 @@ export default function Start() {
   const t = today();
   const arrivals = arrivalsOn(db, t);
   const departures = departuresOn(db, t);
+  const todo = incompleteList(db);
+  const todoNames = todo.flatMap(x => x.dogs.map(d => d.name)).join(', ');
+
+  // okno z przypomnieniem: raz dziennie, przy pierwszym wejściu na Start
+  useFocusEffect(useCallback(() => {
+    if (reminder.shownOn === t) return;
+    reminder.shownOn = t;
+    if (!todo.length) return;
+    confirm('Brakuje danych psa', `${todoNames}: pobyt jest zapisany, ale trzeba uzupełnić dane.`, 'Uzupełnij teraz', false, 'Później')
+      .then(yes => { if (yes) router.push(`/uzupelnij/${todo[0].owner.id}`); });
+  }, [t, todo, todoNames]));
+
   const empty = !db.owners.length && !db.bookings.length;
   const row = (b: Booking, what: string, time: string) => (
-    <Tile key={b.id} leading={<KennelBadge n={b.kennel} size={48} />} label={dogNames(db, b)} sub={`${what} o ${localTime(time)}`} onPress={() => router.push(`/pobyt/${b.id}`)} />
+    <Tile key={b.id} leading={<KennelBadge n={b.kennel} size={48} />} label={dogNames(db, b)} sub={`${what} o ${localTime(time)}${bookingNeedsData(db, b) ? '\nBrakuje danych psa' : ''}`} onPress={() => router.push(`/pobyt/${b.id}`)} />
   );
 
   // Dwie najczęstsze czynności na dole, zawsze widoczne i pod kciukiem.
@@ -70,9 +85,24 @@ export default function Start() {
 
   return (
     <Screen footer={underThumb}>
+      {todo.map(({ owner, dogs }) => (
+        <Pressable
+          key={owner.id}
+          accessibilityRole="button"
+          accessibilityLabel={`Uzupełnij dane: ${dogs.map(d => d.name).join(', ')}`}
+          onPress={() => router.push(`/uzupelnij/${owner.id}`)}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 78, borderRadius: 22, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: '#FFD66B', boxShadow: softShadow, opacity: pressed ? 0.8 : 1 })}
+        >
+          <Icon name="bell" size={38} color={colors.ink} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 22, lineHeight: 28, fontWeight: '900', color: colors.ink }}>Uzupełnij dane</Text>
+            <Text style={{ fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.ink }}>{dogs.map(d => d.name).join(', ')}</Text>
+          </View>
+        </Pressable>
+      ))}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         <MenuTile icon="pencil" label="Dodaj ręcznie" sub="Krok po kroku" bg="#FFF6DD" accent="#8A5A00" onPress={() => router.push('/pobyt/nowy')} />
-        <MenuTile icon="people" label="Klienci" sub={`${db.dogs.length} ${plural(db.dogs.length, 'pies', 'psy', 'psów')} w kartotece`} bg="#F4E9FF" accent="#7E22CE" onPress={() => router.navigate('/klienci')} />
+        <MenuTile icon="people" label="Klienci" sub={`${db.dogs.length} ${plural(db.dogs.length, 'pies', 'psy', 'psów')}`} bg="#F4E9FF" accent="#7E22CE" onPress={() => router.navigate('/klienci')} />
         <MenuTile icon="history" label="Dawne pobyty" sub="Historia i kwoty" bg="#FFE9EF" accent="#B0174F" onPress={() => router.navigate('/historia')} />
         <MenuTile icon="settings" label="Ustawienia" sub="Cennik i kopia" bg="#E9EEEB" accent="#3F5248" onPress={() => router.navigate('/ustawienia')} />
       </View>

@@ -1,6 +1,6 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type IconName = 'mic' | 'calendar' | 'stop' | 'pencil' | 'people' | 'history' | 'settings' | 'back' | 'paw';
+export type IconName = 'mic' | 'bell' | 'calendar' | 'stop' | 'pencil' | 'people' | 'history' | 'settings' | 'back' | 'paw';
 
 /** Proste, grube ikony – na każdym telefonie wyglądają tak samo (emoji się różnią). */
 export function Icon({ name, size = 32, color }: { name: IconName; size?: number; color: string }) {
@@ -8,6 +8,7 @@ export function Icon({ name, size = 32, color }: { name: IconName; size?: number
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {name === 'mic' ? <><Rect x="8.5" y="2" width="7" height="12.5" rx="3.5" fill={color} /><Path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7" {...p} /></> : null}
+      {name === 'bell' ? <Path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21.500h4" {...p} /> : null}
       {name === 'calendar' ? <><Rect x="3.5" y="5" width="17" height="15.5" rx="2.5" {...p} /><Path d="M3.5 10h17M8 2.800v4M16 2.800v4M7.500 14h5M11.500 17h5" {...p} /></> : null}
       {name === 'stop' ? <Rect x="5" y="5" width="14" height="14" rx="2.5" fill={color} /> : null}
       {name === 'pencil' ? <Path d="M4 20l1-4.5L16.2 4.3a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19 4 20zM14 6.5l3.5 3.5" {...p} /> : null}

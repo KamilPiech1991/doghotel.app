@@ -6,6 +6,7 @@ import { bookingsOnDay, dogNames, kennelNumbers, kennelSchedule } from '../../sr
 import { displayDate, displayDay, displayDayBrief, displayShort, localDateKey, plusDays, today, weekdayShort, weekStart } from '../../src/lib/dates';
 import { statusLabel } from '../../src/lib/types';
 import { Button, DateField, DogAvatars, H3, KennelBadge, Note, Panel, Row, Screen, Tile } from '../../src/ui/components';
+import { bookingNeedsData } from '../../src/lib/incomplete';
 import { dogColor, kennelColor } from '../../src/lib/colors';
 import { colors } from '../../src/ui/theme';
 
@@ -83,7 +84,7 @@ export default function Calendar() {
               <View style={{ flex: 1, flexDirection: 'row' }}>
               {kennelSchedule(db, k, days).map(({ from, days: n, booking: b }) => {
                 const firstDog = b ? db.dogs.find(d => d.id === b.dogIds[0]) : undefined;
-                const name = b ? dogNames(db, b) : '';
+                const name = b ? `${bookingNeedsData(db, b) ? '! ' : ''}${dogNames(db, b)}` : '';
                 return (
                   <View key={from} style={{ width: `${(n / 7) * 100}%`, paddingHorizontal: 1.5 }}>
                     <Pressable
@@ -101,7 +102,7 @@ export default function Calendar() {
             </View>
           ))}
         </Panel>
-        <Note>Dotknij imienia, żeby zobaczyć pobyt. Dotknij pustego pola, żeby dodać nowy.</Note>
+        <Note>Dotknij imienia, żeby zobaczyć pobyt. Dotknij pustego pola, żeby dodać nowy. Znak „!” oznacza, że brakuje danych psa.</Note>
       </>
     );
   }

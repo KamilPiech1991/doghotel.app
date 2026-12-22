@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDb } from '../data';
 import { parseLocal } from '../dates';
 import { DB } from '../types';
-import { nameMatches, parseVoiceBooking } from '../voice';
+import { extractName, nameMatches, parseVoiceBooking } from '../voice';
 
 // piątek, 20 listopada 2026
 const TODAY = '2026-11-20';
@@ -30,7 +30,11 @@ describe('rezerwacja głosowa – psy', () => {
   it('nieznany pies', () => {
     const r = p('Burek od jutra do niedzieli');
     expect(r.dogs).toEqual([]);
-    expect(r.problems[0]).toMatch(/Nie rozpoznano psa/);
+    expect(r.unknownDog).toBe(true);
+    expect(r.spokenName).toBe('Burek');
+    // reszta jest rozpoznana, więc pobyt można zapisać
+    expect(r.problems).toEqual([]);
+    expect([r.arrivalDate, r.departureDate, r.kennel]).toEqual(['2026-11-21', '2026-11-22', 1]);
   });
 
   it('to samo imię u dwóch właścicieli – do wyboru, a nazwisko rozstrzyga', () => {
@@ -40,6 +44,27 @@ describe('rezerwacja głosowa – psy', () => {
     const r = p('Luna pani Kowalskiej od jutra do niedzieli', d);
     expect(r.candidates).toEqual([]);
     expect(r.dogs.map(x => x.id)).toEqual(['d1']);
+  });
+});
+
+describe('imię nowego psa z wypowiedzi', () => {
+  it.each([
+    ['Burek od jutra do niedzieli', 'Burek'],
+    ['dodaj nowego psa Azor od 22 grudnia do 28 grudnia boks 4', 'Azor'],
+    ['proszę zapisać pieska Fado pana Kowalskiego od piątku na 3 dni', 'Fado'],
+    ['od jutra do niedzieli Burek', 'Burek'],
+    ['Burek i Azor od jutra do niedzieli', 'Burek i Azor'],
+    ['Maja od 3 maja do 5 maja', 'Maja'],
+    ['pani Nowak Tofik od soboty na tydzień', 'Tofik'],
+    ['od jutra do niedzieli', ''],
+  ])('%s → %s', (text, name) => expect(extractName(text)).toBe(name));
+
+  it('pies o imieniu jak miesiąc jest rozpoznawany w kartotece', () => {
+    const d = db();
+    d.dogs.push({ id: 'm', ownerId: 'o2', name: 'Maja', size: 'small' });
+    const r = p('Maja od 3 maja do 5 maja', d);
+    expect(r.dogs.map(x => x.id)).toEqual(['m']);
+    expect([r.arrivalDate, r.departureDate]).toEqual(['2027-05-03', '2027-05-05']);
   });
 });
 
