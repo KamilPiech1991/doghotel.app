@@ -1,5 +1,6 @@
 // Dane do eksportu listy klientów i psów do Excela (bez zależności od interfejsu – testowalne).
 import type { Row, SheetData } from 'write-excel-file/universal';
+import { isDogIncomplete } from './incomplete';
 import { DB, sizeLabel } from './types';
 import { localDateKey } from './dates';
 
@@ -45,7 +46,7 @@ export function buildClientExport(db: DB): ExportSheet[] {
           const stays = active.filter(b => b.dogIds.includes(d.id)).sort((a, b) => a.arrival.localeCompare(b.arrival));
           const weight = d.weight ? Number(d.weight.replace(',', '.')) : NaN;
           return [
-            text(d.name), text(o.name), text(o.phone), text(sizeLabel[d.size]),
+            text(d.name), text(o.name), text(o.phone), text(isDogIncomplete(d) ? 'nieznana' : sizeLabel[d.size]),
             Number.isFinite(weight) ? num(weight) : text(d.weight), text(d.breed), int(stays.length), day(stays.at(-1)?.arrival), text(d.notes),
           ];
         }),
