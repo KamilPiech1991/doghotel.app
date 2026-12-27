@@ -54,6 +54,12 @@ Kopia zapasowa: Supabase w planie darmowym nie robi kopii do pobrania – co jak
 **Ustawienia → Pobierz kopię zapasową**. Uwaga: darmowy projekt jest usypiany po tygodniu bez żadnego użycia
 (budzi się z panelu Supabase).
 
+### Kopia w Arkuszu Google (co godzinę)
+
+📄 **[docs/instrukcja-arkusz-google.md](docs/instrukcja-arkusz-google.md)**: arkusz z zakładkami Klienci, Psy i Pobyty oraz dzienne pliki
+z kopią na Dysku. Skrypt [`google-arkusz/psotelgracja.gs`](google-arkusz/psotelgracja.gs) czyta dane przez funkcję
+`sheet_export` z [`supabase/arkusz-google.sql`](supabase/arkusz-google.sql); jego kod daje dostęp tylko do odczytu.
+
 ## Funkcje
 
 - **Start:** duże kafelki (Dodaj ręcznie, Klienci, Dawne pobyty, Ustawienia), lista na dziś, a na dole, pod kciukiem, przypięte „Kalendarz pobytów” i „Dodaj psa głosem”. Bez dolnego menu –
@@ -106,6 +112,7 @@ src/ui/              komponenty, kolory, okna dialogowe
 src/store.tsx        stan aplikacji: tryb bazy (Supabase) albo lokalny, logowanie, odświeżanie na żywo
 src/backend/         klient Supabase i tłumaczenie wierszy bazy na model aplikacji
 supabase/migrations/ schemat bazy: tabele, reguły (triggery), RLS, funkcje
+google-arkusz/       skrypt kopii w Arkuszu Google (Apps Script)
 supabase/__tests__/  testy schematu na prawdziwym PostgreSQL (PGlite)
 scripts/             uzupełnienie strony o dane PWA po buildzie
 ```
