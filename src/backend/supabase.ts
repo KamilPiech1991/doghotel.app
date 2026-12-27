@@ -37,19 +37,27 @@ export async function isStaff(email: string): Promise<boolean> {
   return (rows ?? []).length > 0;
 }
 
+// Supabase zwraca najwyżej tyle wierszy na zapytanie (ustawienie „Max rows”, domyślnie 1000) i nie zgłasza, że resztę obciął.
+const PAGE_SIZE = 1000;
+
+/** Wszystkie wiersze tabeli, pobierane stronami. Stała kolejność (po id) pilnuje, żeby strony się nie nakładały. */
+async function fetchAll<Row>(table: 'owners' | 'dogs' | 'bookings'): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (;;) {
+    const page = check(await sb().from(table).select('*').order('id').range(rows.length, rows.length + PAGE_SIZE - 1)) as Row[];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
 export async function loadAll(): Promise<DB> {
   const [owners, dogs, bookings, settings] = await Promise.all([
-    sb().from('owners').select('*'),
-    sb().from('dogs').select('*'),
-    sb().from('bookings').select('*'),
+    fetchAll<OwnerRow>('owners'),
+    fetchAll<DogRow>('dogs'),
+    fetchAll<BookingRow>('bookings'),
     sb().from('settings').select('*').eq('id', 1).single(),
   ]);
-  return dbFromRows(
-    check(owners) as OwnerRow[],
-    check(dogs) as DogRow[],
-    check(bookings) as BookingRow[],
-    check(settings) as SettingsRow,
-  );
+  return dbFromRows(owners, dogs, bookings, check(settings) as SettingsRow);
 }
 
 export const remote = {
