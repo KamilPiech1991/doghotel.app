@@ -9,6 +9,7 @@ import { confirm, notify } from '../ui/dialog';
 import { Button, DogAvatar, Field, H1, H2, H3, KennelBadge, Note, Panel, Row, Screen, st, Tile } from '../ui/components';
 import { dogColor, nextDogColor } from '../lib/colors';
 import { dogStays } from '../lib/history';
+import { dogSizeText, incompleteList, isDogIncomplete, isOwnerIncomplete } from '../lib/incomplete';
 import { View } from 'react-native';
 
 type DogDraft = { id?: string; name: string; size: Size; weight: string; breed: string; notes: string; color: string };
@@ -78,12 +79,20 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
   return (
     <Screen back title={owner ? owner.name : 'Nowy klient'}>
       <H1>{owner ? 'Klient' : 'Nowy klient'}</H1>
-      <Panel>
-        <Field label="Imię i nazwisko" value={name} onChange={setName} />
-        <Field label="Telefon (opcjonalnie)" value={phone} onChange={setPhone} keyboardType="phone-pad" />
-        <Field label="Uwagi (opcjonalnie)" value={notes} onChange={setNotes} multiline />
-        <Button title={owner ? 'Zapisz zmiany' : 'Zapisz klienta'} onPress={save} />
-      </Panel>
+      {owner && incompleteList(db).some(x => x.owner.id === owner.id) ? (
+        <Panel style={{ backgroundColor: '#FFE9AE' }}>
+          <H3>Brakuje danych</H3>
+          <Button title="Uzupełnij dane" onPress={() => router.push(`/uzupelnij/${owner.id}`)} />
+        </Panel>
+      ) : null}
+      {owner && isOwnerIncomplete(owner) ? null : (
+        <Panel>
+          <Field label="Imię i nazwisko" value={name} onChange={setName} />
+          <Field label="Telefon (opcjonalnie)" value={phone} onChange={setPhone} keyboardType="phone-pad" />
+          <Field label="Uwagi (opcjonalnie)" value={notes} onChange={setNotes} multiline />
+          <Button title={owner ? 'Zapisz zmiany' : 'Zapisz klienta'} onPress={save} />
+        </Panel>
+      )}
 
       {owner ? (
         <>
@@ -99,11 +108,11 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
                     <DogAvatar dog={d} size={48} />
                     <H3>{d.name}</H3>
                   </View>
-                  <Note>{sizeLabel[d.size]}{d.weight ? ` · ${d.weight} kg` : ''}{d.breed ? ` · ${d.breed}` : ''}</Note>
+                  <Note>{dogSizeText(d)}{d.weight ? ` · ${d.weight} kg` : ''}{d.breed ? ` · ${d.breed}` : ''}</Note>
                   {d.notes ? <Note>Uwagi: {d.notes}</Note> : null}
                   {(() => { const stays = dogStays(db, d.id); return <Note>{stays.length ? `Pobytów: ${stays.length} · ostatni: ${displayDate(stays[0].arrival).slice(0, 10)}` : 'Jeszcze nie było u nas.'}</Note>; })()}
                   <Row>
-                    <Button title="Edytuj" kind="outline" onPress={() => setEditingDog(d.id)} style={{ flex: 1 }} />
+                    <Button title="Edytuj" kind="outline" onPress={() => (isDogIncomplete(d) ? router.push(`/uzupelnij/${owner.id}`) : setEditingDog(d.id))} style={{ flex: 1 }} />
                     <Button title="Usuń" kind="outline" onPress={() => removeDog(d)} style={{ flex: 1 }} />
                   </Row>
                 </>

@@ -6,42 +6,72 @@ import { useStore } from '../store';
 import { dogNames, ownerName, validateBooking } from '../lib/booking';
 import { dateKey, displayDay, displayDayBrief, localDateKey, localTime, pln, plusDays, today, weekStart } from '../lib/dates';
 import { monthLabel, monthOf, plusMonths } from '../lib/history';
-import { depositFor, quote } from '../lib/pricing';
-import { Booking, DB, uid } from '../lib/types';
-import { notify } from '../ui/dialog';
+import { depositFor, PENDING_PRICE, quote } from '../lib/pricing';
+import { Booking, DB, Dog, Owner, uid } from '../lib/types';
+import { nextDogColor } from '../lib/colors';
+import { placeholderDogNotes, placeholderOwnerName, reminder, splitDogNames } from '../lib/incomplete';
+import { confirm, notify } from '../ui/dialog';
 import { Button, KennelBadge, TimeGrid } from '../ui/components';
 import { colors } from '../ui/theme';
 
-export type StayInput = { ownerId: string; dogIds: string[]; kennel: number | null; arrival: string | null; departure: string | null; notes?: string };
+export type StayInput = {
+  ownerId: string; dogIds: string[]; kennel: number | null; arrival: string | null; departure: string | null; notes?: string;
+  /** Imię (imiona) psa spoza kartoteki – zostanie założony razem z pobytem, dane do uzupełnienia później. */
+  newDog?: string;
+};
 
-export const stayPrice = (db: DB, s: Pick<StayInput, 'dogIds' | 'arrival' | 'departure'>) =>
-  quote(db.settings, db.dogs.filter(d => s.dogIds.includes(d.id)), s.arrival, s.departure);
+export const stayPrice = (db: DB, s: Pick<StayInput, 'dogIds' | 'arrival' | 'departure' | 'newDog'>) =>
+  s.newDog !== undefined
+    ? { total: null, days: 0, details: [], missing: [], pending: true }
+    : quote(db.settings, db.dogs.filter(d => s.dogIds.includes(d.id)), s.arrival, s.departure);
 
 /** Zapis pobytu z dużym potwierdzeniem na koniec i powrotem na Start. */
 export function useSaveStay() {
-  const { db, saveBooking } = useStore();
+  const { db, saveBooking, saveOwner, saveDog, deleteOwner, deleteDog } = useStore();
   const [saving, setSaving] = useState(false);
+
   const save = async (s: StayInput) => {
-    const errors = validateBooking(db, s);
+    // nowy pies: zakładamy go razem z pobytem (właściciel zastępczy, jeśli nie wiadomo, czyj to pies)
+    const names = s.newDog === undefined ? [] : splitDogNames(s.newDog);
+    if (s.newDog !== undefined && !names.length) return notify('Jak ma na imię pies?', 'Wpisz imię psa, resztę danych uzupełnisz później.');
+    const newOwner: Owner | null = names.length && !s.ownerId ? { id: uid(), name: placeholderOwnerName(names), phone: '' } : null;
+    const ownerId = newOwner?.id ?? s.ownerId;
+    const newDogs: Dog[] = [];
+    for (const name of names) newDogs.push({ id: uid(), ownerId, name, size: 'medium', notes: placeholderDogNotes, color: nextDogColor([...db.dogs, ...newDogs], ownerId) });
+    const dogIds = names.length ? newDogs.map(d => d.id) : s.dogIds;
+
+    const after: DB = { ...db, owners: newOwner ? [...db.owners, newOwner] : db.owners, dogs: [...db.dogs, ...newDogs] };
+    const errors = validateBooking(after, { ...s, ownerId, dogIds });
     if (errors.length) return notify('Jeszcze czegoś brakuje', errors.join('\n'));
-    const price = stayPrice(db, s);
-    if (price.total === null) return notify('Nie mogę policzyć ceny', price.missing.join('\n'));
+    const price = stayPrice(after, { dogIds, arrival: s.arrival, departure: s.departure });
+    if (price.total === null && !price.pending) return notify('Nie mogę policzyć ceny', price.missing.join('\n'));
+
     const b: Booking = {
-      id: uid(), ownerId: s.ownerId, dogIds: s.dogIds, kennel: s.kennel!, arrival: s.arrival!, departure: s.departure!, status: 'reserved',
-      total: price.total, deposit: depositFor(price.total, db.settings.depositPercent), paid: 0, notes: s.notes?.trim() || undefined, createdAt: new Date().toISOString(),
+      id: uid(), ownerId, dogIds, kennel: s.kennel!, arrival: s.arrival!, departure: s.departure!, status: 'reserved',
+      total: price.total, deposit: price.total === null ? 0 : depositFor(price.total, db.settings.depositPercent), paid: 0, notes: s.notes?.trim() || undefined, createdAt: new Date().toISOString(),
     };
     setSaving(true);
-    const ok = await saveBooking(b);
+    let ok = newOwner ? !!(await saveOwner(newOwner)) : true;
+    const added: string[] = [];
+    for (const d of newDogs) if (ok) { ok = !!(await saveDog(d)); if (ok) added.push(d.id); }
+    if (ok) ok = await saveBooking(b);
+    // nieudany pobyt (np. boks zajęty w międzyczasie) nie zostawia po sobie pustej karty psa
+    if (!ok && newOwner) await deleteOwner(newOwner.id);
+    else if (!ok) for (const id of added) await deleteDog(id);
     setSaving(false);
     if (!ok) return;
-    router.navigate('/');
-    notify('Zapisane', `${dogNames(db, b)}, boks ${b.kennel}.\nPrzyjazd: ${displayDayBrief(localDateKey(b.arrival))}, godz. ${localTime(b.arrival)}.`);
+
+    if (names.length) reminder.shownOn = today(); // pytamy o dane od razu niżej, więc bez drugiego okna na Starcie
+    router.dismissTo('/');
+    const summary = `${dogNames(after, b)}, boks ${b.kennel}.\nPrzyjazd: ${displayDayBrief(localDateKey(b.arrival))}, godz. ${localTime(b.arrival)}.`;
+    if (!names.length) return void notify('Zapisane', summary);
+    if (await confirm('Zapisane', `${summary}\n\nTo nowy pies. Uzupełnić teraz jego dane?`, 'Uzupełnij teraz', false, 'Później')) router.push(`/uzupelnij/${ownerId}`);
   };
   return { save, saving };
 }
 
 /** Jeden wiersz podsumowania: pytanie, duża odpowiedź i opcjonalnie „Zmień”. */
-export function SummaryRow({ label, value, sub, leading, onChange }: { label: string; value: string; sub?: string; leading?: React.ReactNode; onChange?: () => void }) {
+export function SummaryRow({ label, value, sub, leading, onChange, changeLabel = 'Zmień' }: { label: string; value: string; sub?: string; leading?: React.ReactNode; onChange?: () => void; changeLabel?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       {leading}
@@ -51,15 +81,15 @@ export function SummaryRow({ label, value, sub, leading, onChange }: { label: st
         {sub ? <Text style={{ fontSize: 19, lineHeight: 26, color: colors.ink }}>{sub}</Text> : null}
       </View>
       {onChange ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Zmień: ${label}`} onPress={onChange} style={{ minHeight: 52, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, borderColor: colors.green, backgroundColor: colors.white }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.green }}>Zmień</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${changeLabel}: ${label}`} onPress={onChange} style={{ minHeight: 52, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, borderColor: colors.green, backgroundColor: colors.white }}>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.green }}>{changeLabel}</Text>
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-export function StaySummary({ stay, onChange }: { stay: StayInput; onChange?: { dog: () => void; arrival: () => void; departure: () => void; kennel: () => void } }) {
+export function StaySummary({ stay, onChange, onOtherDog }: { stay: StayInput; onChange?: { dog: () => void; arrival: () => void; departure: () => void; kennel: () => void }; onOtherDog?: () => void }) {
   const { db } = useStore();
   const price = stayPrice(db, stay);
   const names = db.dogs.filter(d => stay.dogIds.includes(d.id)).map(d => d.name).join(' i ');
@@ -67,11 +97,15 @@ export function StaySummary({ stay, onChange }: { stay: StayInput; onChange?: { 
   const hour = (iso: string | null) => (iso ? `godz. ${localTime(iso)}` : undefined);
   return (
     <View>
-      <SummaryRow label="Pies" value={names || 'nie rozpoznano'} sub={stay.ownerId ? ownerName(db, stay.ownerId) : undefined} onChange={onChange?.dog} />
+      {stay.newDog !== undefined ? (
+        <SummaryRow label="Nowy pies" value={splitDogNames(stay.newDog).join(' i ') || 'wpisz imię'} sub="Dane uzupełnisz później" onChange={onChange?.dog} />
+      ) : (
+        <SummaryRow label="Pies" value={names || 'nie rozpoznano'} sub={stay.ownerId ? ownerName(db, stay.ownerId) : undefined} onChange={onChange?.dog ?? onOtherDog} changeLabel={onOtherDog ? 'To inny' : undefined} />
+      )}
       <SummaryRow label="Przyjazd" value={when(stay.arrival)} sub={hour(stay.arrival)} onChange={onChange?.arrival} />
       <SummaryRow label="Odbiór" value={when(stay.departure)} sub={hour(stay.departure)} onChange={onChange?.departure} />
       {stay.kennel ? <SummaryRow label="Miejsce" value={`Boks ${stay.kennel}`} leading={<KennelBadge n={stay.kennel} size={48} />} onChange={onChange?.kennel} /> : null}
-      {price.total !== null ? <SummaryRow label="Cena" value={pln(price.total)} /> : null}
+      {price.total !== null ? <SummaryRow label="Cena" value={pln(price.total)} /> : price.pending ? <SummaryRow label="Cena" value={PENDING_PRICE} /> : null}
     </View>
   );
 }

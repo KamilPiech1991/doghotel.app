@@ -14,6 +14,10 @@ export type VoiceDraft = {
   dogs: Dog[];
   /** Gdy imię pasuje do kilku psów różnych właścicieli – do wyboru. */
   candidates: Dog[];
+  /** Imię (imiona) psa spoza kartoteki, wyłapane z wypowiedzi – do poprawienia przez użytkownika. */
+  spokenName: string;
+  /** Żaden pies z kartoteki nie pasuje. */
+  unknownDog: boolean;
   ownerId: string | null;
   arrivalDate: string | null;
   arrivalTime: string;
@@ -141,13 +145,42 @@ const stopWords = new Set([
   'nastepny', 'nastepna', 'nastepnego', 'wpol', 'rano', 'wieczorem', 'poludnie', 'poludniu',
 ]);
 
+/** Nazwa miesiąca liczy się jako data tylko po liczbie („22 maja”) – inaczej „Maja” czy „Marcel” nie mogłyby być imieniem psa. */
+const isDateWord = (words: string[], i: number) =>
+  /^\d/.test(words[i]) || weekdayOf(words[i]) !== null || (!!monthOf(words[i]) && /^\d{1,2}$/.test(words[i - 1] ?? ''));
+
+const fillerWords = new Set([
+  ...stopWords, 'dodaj', 'dodac', 'zapisz', 'zapisac', 'zapisuje', 'wpisz', 'zrob', 'nowy', 'nowa', 'nowego', 'nowej', 'pierwszy', 'raz', 'prosze', 'pobyt', 'pobytu', 'rezerwacje', 'rezerwacji',
+  'dla', 'imieniem', 'imie', 'imieniu', 'wabi', 'sie', 'suczka', 'suczke', 'suka', 'suke', 'szczeniak', 'szczeniaka', 'hotel', 'hotelu', 'bedzie', 'jest', 'przyjedzie', 'przyjezdza', 'przyjechal',
+  'wyjezdza', 'wyjedzie', 'odbierze', 'przyjmij', 'numer', 'nr', 'teraz', 'jutrze', 'weekend', 'caly', 'trzydziesci', 'pietnascie', 'godzina', 'poprosze', 'chce', 'mam', 'no', 'ok', 'to', 'a', 'e', 'yyy',
+]);
+const ownerIntro = /^(pan|pana|pani|panstwa|wlasciciel|wlasciciela|wlascicielka|klient|klienta|klientki)$/;
+
+/** Imię psa z wypowiedzi: pierwsze słowa, które nie są datą, godziną, boksem ani zwrotem typu „dodaj psa”. */
+export function extractName(text: string): string {
+  const raw = text.replace(/[,;!?„”"().]+(?=\s|$)/g, ' ').split(/\s+/).filter(Boolean);
+  const words = raw.map(normalize);
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (ownerIntro.test(w)) { if (out.length) break; i++; continue; }
+    const joins = (w === 'i' || w === 'oraz') && out.length > 0 && !/^i$/i.test(out[out.length - 1]);
+    const skip = fillerWords.has(w) || isDateWord(words, i) || /^(boks|kojec|kojc)/.test(w) || w in ordinalUnits || w in ordinalTeens || w in ordinalTens || w in hourWords || w in cardinals || !/^[a-z]/.test(w);
+    if (joins) { out.push('i'); continue; }
+    if (!skip) out.push(raw[i][0].toLocaleUpperCase('pl') + raw[i].slice(1));
+    else if (out.some(x => x !== 'i')) break; // imię już mamy, dalej jest termin
+  }
+  while (out[out.length - 1] === 'i') out.pop();
+  return out.slice(0, 5).join(' ');
+}
+
 function findDogs(words: string[], db: DB): { dogs: Dog[]; candidates: Dog[]; problems: string[] } {
-  const usable = words.filter(w => !stopWords.has(w) && !/^\d/.test(w) && !monthOf(w) && weekdayOf(w) === null);
+  const usable = words.filter((w, i) => !stopWords.has(w) && !isDateWord(words, i));
   const hits = db.dogs.filter(d => {
     const parts = normalize(d.name).split(/\s+/);
     return parts.every(part => usable.some(w => nameMatches(w, part)));
   });
-  if (!hits.length) return { dogs: [], candidates: [], problems: ['Nie rozpoznano psa. Powiedz imię psa z kartoteki (np. „Luna od piątku do niedzieli”).'] };
+  if (!hits.length) return { dogs: [], candidates: [], problems: [] };
 
   // jeśli wymieniono też nazwisko/imię właściciela – zawęź
   const ownerHit = (ownerId: string) => {
@@ -367,7 +400,7 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
   if (!departureTimeSet) notes.push(`Godzina odbioru nie została podana – przyjęto ${DEFAULT_DEPARTURE_TIME}.`);
 
   return {
-    text, dogs, candidates, ownerId: dogs[0]?.ownerId ?? null,
+    text, dogs, candidates, spokenName: extractName(text), unknownDog: !dogs.length && !candidates.length, ownerId: dogs[0]?.ownerId ?? null,
     arrivalDate, arrivalTime, departureDate, departureTime,
     requestedKennel, kennel, problems, notes,
   };

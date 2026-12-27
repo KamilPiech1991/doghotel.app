@@ -19,8 +19,8 @@ const open = (d: Omit<Dialog, 'resolve'>) =>
 
 export const notify = (title: string, message = '') => open({ title, message, okLabel: 'Dobrze' });
 
-export const confirm = (title: string, message: string, okLabel = 'Potwierdź', destructive = false) =>
-  open({ title, message, okLabel, cancelLabel: 'Nie, wróć', destructive });
+export const confirm = (title: string, message: string, okLabel = 'Potwierdź', destructive = false, cancelLabel = 'Nie, wróć') =>
+  open({ title, message, okLabel, cancelLabel, destructive });
 
 /** Umieszczone raz, w głównym układzie aplikacji. */
 export function DialogHost() {

@@ -4,10 +4,11 @@ import { router } from 'expo-router';
 import { useStore } from '../store';
 import { freeKennels, kennelNumbers, validateBooking } from '../lib/booking';
 import { displayDate, localDateKey, localTime, parseLocal, plural, pln, plusDays, today } from '../lib/dates';
-import { depositFor, quote } from '../lib/pricing';
+import { depositFor, PENDING_PRICE, quote } from '../lib/pricing';
 import { Booking, Size, sizeLabel, sizes, uid } from '../lib/types';
 import { confirm, notify } from '../ui/dialog';
 import { Button, DateField, DogAvatar, Field, H1, H2, H3, Note, Panel, Row, Screen, st, Tile, TimeGrid, Warning } from '../ui/components';
+import { dogSizeText } from '../lib/incomplete';
 import { dogColor, kennelColor, nextDogColor } from '../lib/colors';
 import { colors } from '../ui/theme';
 
@@ -68,10 +69,10 @@ export function BookingForm({ bookingId }: { bookingId: string }) {
   const save = async () => {
     const errors = validateBooking(db, { id: bookingId, ownerId, dogIds, kennel, arrival, departure });
     if (errors.length) return notify('Uzupełnij rezerwację', errors.join('\n'));
-    if (pricing.total === null) return notify('Brak wyceny', pricing.missing.join('\n'));
+    if (pricing.total === null && !pricing.pending) return notify('Brak wyceny', pricing.missing.join('\n'));
     const ok = await confirm(
       editing ? 'Zapisać zmiany?' : 'Potwierdź rezerwację',
-      `${owner!.name}\n${selectedDogs.map(d => d.name).join(', ')}\nBoks ${kennel}\n${displayDate(arrival!)} – ${displayDate(departure!)}\nCena: ${pln(pricing.total)}`,
+      `${owner!.name}\n${selectedDogs.map(d => d.name).join(', ')}\nBoks ${kennel}\n${displayDate(arrival!)} – ${displayDate(departure!)}\nCena: ${pricing.total === null ? PENDING_PRICE : pln(pricing.total)}`,
       'Zapisz pobyt',
     );
     if (!ok) return;
@@ -80,7 +81,7 @@ export function BookingForm({ bookingId }: { bookingId: string }) {
       ownerId, dogIds, kennel: kennel!, arrival: arrival!, departure: departure!,
       status: editing?.status ?? 'reserved',
       total: pricing.total,
-      deposit: depositFor(pricing.total, db.settings.depositPercent),
+      deposit: pricing.total === null ? 0 : depositFor(pricing.total, db.settings.depositPercent),
       paid: editing?.paid ?? 0,
       notes: notes.trim() || undefined,
       createdAt: editing?.createdAt ?? new Date().toISOString(),
@@ -125,7 +126,7 @@ export function BookingForm({ bookingId }: { bookingId: string }) {
         <>
           {ownerDogs.map(d => {
             const on = dogIds.includes(d.id);
-            return <Tile key={d.id} leading={<DogAvatar dog={d} size={40} />} activeColor={dogColor(d).hex} label={`${on ? '✓ ' : ''}${d.name}`} sub={`${sizeLabel[d.size]}${d.weight ? ` · ${d.weight} kg` : ''}`} active={on} onPress={() => setDogIds(p => (on ? p.filter(x => x !== d.id) : [...p, d.id]))} />;
+            return <Tile key={d.id} leading={<DogAvatar dog={d} size={40} />} activeColor={dogColor(d).hex} label={`${on ? '✓ ' : ''}${d.name}`} sub={`${dogSizeText(d)}${d.weight ? ` · ${d.weight} kg` : ''}`} active={on} onPress={() => setDogIds(p => (on ? p.filter(x => x !== d.id) : [...p, d.id]))} />;
           })}
           {!ownerDogs.length ? <Note>Ten klient nie ma jeszcze psów – dodaj poniżej.</Note> : null}
           <Panel>
@@ -168,8 +169,8 @@ export function BookingForm({ bookingId }: { bookingId: string }) {
         <H2>Podsumowanie</H2>
         <Note>{pricing.days} {plural(pricing.days, 'doba', 'doby', 'dób')} · {dogIds.length} {plural(dogIds.length, 'pies', 'psy', 'psów')} · boks {kennel ?? 'nie wybrano'}</Note>
         {pricing.details.map((line, i) => <Text key={i} style={{ fontSize: 18, color: colors.ink, lineHeight: 26 }}>{line}</Text>)}
-        {pricing.missing.map((line, i) => <Warning key={i}>{line}</Warning>)}
-        <Text style={{ fontSize: 30, fontWeight: '900', color: colors.green }}>{pricing.total === null ? 'Wycena niekompletna' : pln(pricing.total)}</Text>
+        {(pricing.pending ? [] : pricing.missing).map((line, i) => <Warning key={i}>{line}</Warning>)}
+        <Text style={{ fontSize: 30, fontWeight: '900', color: colors.green }}>{pricing.total === null ? (pricing.pending ? `Cena ${PENDING_PRICE}` : 'Wycena niekompletna') : pln(pricing.total)}</Text>
         {pricing.total !== null ? <Note>Zaliczka ({db.settings.depositPercent}%): {pln(depositFor(pricing.total, db.settings.depositPercent))}</Note> : null}
       </Panel>
       <Button title={saving ? 'Zapisywanie…' : editing ? '✓ Zapisz zmiany' : '✓ Zapisz pobyt'} onPress={save} disabled={saving} />

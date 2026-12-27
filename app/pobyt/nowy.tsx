@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { StayWizard } from '../../src/screens/StayWizard';
 
 export default function NewBooking() {
-  const p = useLocalSearchParams<{ ownerId?: string; kennel?: string; date?: string; dogIds?: string; arrivalTime?: string; departureDate?: string; departureTime?: string }>();
+  const p = useLocalSearchParams<{ ownerId?: string; kennel?: string; date?: string; dogIds?: string; arrivalTime?: string; departureDate?: string; departureTime?: string; newDog?: string }>();
   const kennel = p.kennel ? Number(p.kennel) : undefined;
   return (
     <StayWizard
@@ -15,6 +15,7 @@ export default function NewBooking() {
         arrivalTime: p.arrivalTime,
         departureDate: p.departureDate,
         departureTime: p.departureTime,
+        newDog: p.newDog,
       }}
     />
   );

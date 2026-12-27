@@ -4,7 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useStore } from '../../../src/store';
 import { dogNames, isKennelFree } from '../../../src/lib/booking';
 import { displayDate, pln } from '../../../src/lib/dates';
-import { BookingStatus, sizeLabel, statusLabel } from '../../../src/lib/types';
+import { bookingNeedsData, dogSizeText } from '../../../src/lib/incomplete';
+import { PENDING_PRICE } from '../../../src/lib/pricing';
+import { BookingStatus, statusLabel } from '../../../src/lib/types';
 import { confirm, notify } from '../../../src/ui/dialog';
 import { Button, DogAvatar, DogAvatars, Field, H1, H2, H3, KennelBadge, Note, Panel, Row, Screen, Warning } from '../../../src/ui/components';
 import { View } from 'react-native';
@@ -41,6 +43,12 @@ export default function BookingDetails() {
         <DogAvatars dogs={dogs} size={48} />
         <View style={{ flex: 1 }}><H1>{dogNames(db, b)}</H1></View>
       </View>
+      {bookingNeedsData(db, b) ? (
+        <Panel style={{ backgroundColor: '#FFE9AE' }}>
+          <H3>Brakuje danych psa</H3>
+          <Button title="Uzupełnij dane" onPress={() => router.push(`/uzupelnij/${b.ownerId}`)} />
+        </Panel>
+      ) : null}
       <Panel>
         <Text style={{ fontSize: 18, fontWeight: '800', color: b.status === 'cancelled' ? colors.red : colors.green }}>{statusLabel[b.status]}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -63,7 +71,7 @@ export default function BookingDetails() {
         {dogs.map(d => (
           <View key={d.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
             <DogAvatar dog={d} />
-            <View style={{ flex: 1 }}><Note>{d.name} · {sizeLabel[d.size]}{d.weight ? ` · ${d.weight} kg` : ''}{d.notes ? `\n${d.notes}` : ''}</Note></View>
+            <View style={{ flex: 1 }}><Note>{d.name} · {dogSizeText(d)}{d.weight ? ` · ${d.weight} kg` : ''}{d.notes ? `\n${d.notes}` : ''}</Note></View>
           </View>
         ))}
         {owner ? <Button title="Karta klienta" kind="outline" onPress={() => router.push(`/klient/${owner.id}`)} /> : null}
@@ -71,7 +79,7 @@ export default function BookingDetails() {
 
       <Panel>
         <H2>Płatność</H2>
-        <Text style={{ fontSize: 28, fontWeight: '900', color: colors.green }}>{b.total !== null ? pln(b.total) : '—'}</Text>
+        <Text style={{ fontSize: 28, fontWeight: '900', color: colors.green }}>{b.total !== null ? pln(b.total) : `Cena ${PENDING_PRICE}`}</Text>
         <Note>Zaliczka: {pln(b.deposit)}{'\n'}Wpłacono: {pln(b.paid)}{due !== null ? `\nDo zapłaty: ${pln(due)}` : ''}</Note>
         {b.paid < b.deposit && b.status === 'reserved' ? <Warning>Zaliczka nie została jeszcze wpłacona w całości.</Warning> : null}
         {b.status !== 'cancelled' ? (

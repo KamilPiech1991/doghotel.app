@@ -19,6 +19,8 @@ export default function VoiceBooking() {
   const [text, setText] = useState('');
   const [typing, setTyping] = useState(false);
   const [pickedDogId, setPickedDogId] = useState<string | null>(null);
+  // imię nowego psa: null = zgodnie z rozpoznaniem, tekst = poprawione lub „to inny pies”
+  const [newName, setNewName] = useState<string | null>(null);
   const t = today();
 
   const speech = useSpeech(alternatives => {
@@ -26,6 +28,7 @@ export default function VoiceBooking() {
     const best = alternatives.map(a => ({ a, s: score(parseVoiceBooking(a, db, t)) })).sort((x, y) => y.s - x.s)[0];
     setText(best.a);
     setPickedDogId(null);
+    setNewName(null);
   });
   const showField = typing || !speech.supported;
 
@@ -36,20 +39,24 @@ export default function VoiceBooking() {
     return picked ? chooseDog(d, picked) : d;
   }, [text, db, t, pickedDogId]);
 
+  const isNew = !!draft && (draft.unknownDog || newName !== null);
   const stay: StayInput | null = draft && {
-    ownerId: draft.ownerId ?? '', dogIds: draft.dogs.map(d => d.id), kennel: draft.kennel,
+    newDog: isNew ? newName ?? draft.spokenName : undefined,
+    ownerId: isNew ? '' : draft.ownerId ?? '', dogIds: isNew ? [] : draft.dogs.map(d => d.id), kennel: draft.kennel,
     arrival: draft.arrivalDate ? parseLocal(draft.arrivalDate, draft.arrivalTime) : null,
     departure: draft.departureDate ? parseLocal(draft.departureDate, draft.departureTime) : null,
     notes: `Dodano głosem: „${text.trim()}”`,
   };
   const price = stay ? stayPrice(db, stay) : null;
-  const ready = !!draft && !!stay && !draft.problems.length && !!stay.kennel && price?.total != null;
-  const unknownDog = !!draft && !draft.dogs.length && !draft.candidates.length;
+  const choosing = !!draft?.candidates.length && !isNew;
+  const problems = draft?.problems.filter(m => !(isNew && m.startsWith('To imię ma kilka psów'))) ?? [];
+  const ready = !!stay && !choosing && !problems.length && !!stay.kennel && (price?.total != null || !!price?.pending) && (!isNew || !!stay.newDog?.trim());
 
-  const again = () => { setText(''); setPickedDogId(null); if (speech.supported) speech.start(); else setTyping(true); };
+  const again = () => { setText(''); setPickedDogId(null); setNewName(null); if (speech.supported) speech.start(); else setTyping(true); };
   const byHand = () => {
     const q = new URLSearchParams();
-    if (draft?.dogs.length) q.set('dogIds', draft.dogs.map(d => d.id).join(','));
+    if (stay?.newDog !== undefined) q.set('newDog', stay.newDog);
+    else if (draft?.dogs.length) q.set('dogIds', draft.dogs.map(d => d.id).join(','));
     if (draft?.arrivalDate) { q.set('date', draft.arrivalDate); q.set('arrivalTime', draft.arrivalTime); }
     if (draft?.departureDate) { q.set('departureDate', draft.departureDate); q.set('departureTime', draft.departureTime); }
     if (draft?.kennel) q.set('kennel', String(draft.kennel));
@@ -59,7 +66,7 @@ export default function VoiceBooking() {
   if (draft && stay && !speech.listening && !showField)
     return (
       <Screen back title="Dodaj psa głosem">
-        <H1>{ready ? 'Czy wszystko się zgadza?' : unknownDog ? 'Nie znam tego psa' : draft.candidates.length ? 'O którego psa chodzi?' : 'Czegoś brakuje'}</H1>
+        <H1>{ready ? 'Czy wszystko się zgadza?' : choosing ? 'O którego psa chodzi?' : 'Czegoś brakuje'}</H1>
         <Note>„{text.trim()}”</Note>
         {result()}
       </Screen>
@@ -91,7 +98,7 @@ export default function VoiceBooking() {
 
       {showField ? (
         <>
-          <Field label="Napisz albo podyktuj" value={text} onChange={v => { setText(v); setPickedDogId(null); }} placeholder="Luna od piątku do niedzieli" multiline />
+          <Field label="Napisz albo podyktuj" value={text} onChange={v => { setText(v); setPickedDogId(null); setNewName(null); }} placeholder="Luna od piątku do niedzieli" multiline />
           {draft && stay ? result() : null}
         </>
       ) : !speech.listening ? <Button title="Wolę napisać" kind="outline" onPress={() => setTyping(true)} /> : null}
@@ -102,21 +109,30 @@ export default function VoiceBooking() {
     if (!draft || !stay) return null;
     return (
       <>
-        {draft.candidates.length ? (
+        {choosing ? (
           <>
             {draft.candidates.map(c => <Tile key={c.id} leading={<DogAvatar dog={c} size={48} />} label={c.name} sub={ownerName(db, c.ownerId)} onPress={() => setPickedDogId(c.id)} />)}
+            <Button title="Żaden z nich, to nowy pies" kind="outline" onPress={() => setNewName(draft.spokenName)} />
           </>
-        ) : unknownDog ? <Note>Powiedz imię jeszcze raz albo dodaj psa do kartoteki.</Note> : (
-          <Panel>
-            <StaySummary stay={stay} />
-            {draft.notes.filter(n => n.startsWith('Boks')).map(n => <Note key={n}>{n}</Note>)}
-            {draft.problems.map(m => <Warning key={m}>{m}</Warning>)}
-            {price?.total == null && draft.dogs.length > 2 ? price?.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
-          </Panel>
+        ) : (
+          <>
+            {isNew ? (
+              <View style={{ backgroundColor: '#FFF6DD', borderRadius: 20, padding: 16, gap: 10 }}>
+                <Text style={{ fontSize: 21, lineHeight: 28, fontWeight: '800', color: colors.ink }}>Ten pies jest tu pierwszy raz</Text>
+                <Field label="Imię psa (popraw, jeśli źle słyszę)" value={stay.newDog ?? ''} onChange={setNewName} placeholder="np. Burek" />
+              </View>
+            ) : null}
+            <Panel>
+              <StaySummary stay={stay} onOtherDog={draft.dogs.length ? () => setNewName(draft.spokenName) : undefined} />
+              {draft.notes.filter(n => n.startsWith('Boks')).map(n => <Note key={n}>{n}</Note>)}
+              {problems.map(m => <Warning key={m}>{m}</Warning>)}
+              {!isNew && draft.dogs.length > 2 ? price?.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
+            </Panel>
+          </>
         )}
         {ready ? <Button title={saving ? 'Zapisuję…' : 'Tak, zapisz'} onPress={() => save(stay)} disabled={saving} /> : null}
         {!showField ? <Button title={ready ? 'Nie, powiem jeszcze raz' : 'Powiem jeszcze raz'} kind={ready ? 'outline' : 'primary'} onPress={again} /> : null}
-        {unknownDog ? <Button title="Dodaj nowego psa" kind="outline" onPress={() => router.push('/klient/nowy')} /> : <Button title="Poprawię ręcznie" kind="outline" onPress={byHand} />}
+        <Button title="Poprawię ręcznie" kind="outline" onPress={byHand} />
       </>
     );
   }

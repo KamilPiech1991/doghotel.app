@@ -15,7 +15,7 @@ import { Dog } from '../lib/types';
 export function AppHeader({ title, back, home, onBack }: { title?: string; back?: boolean; home?: boolean; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   const label = home ? 'Start' : 'Wróć';
-  const go = onBack ?? (() => (home || !router.canGoBack() ? router.navigate('/') : router.back()));
+  const go = onBack ?? (() => (home || !router.canGoBack() ? router.dismissTo('/') : router.back()));
   return (
     <View style={[st.header, { paddingTop: insets.top + 12 }]}>
       {back || home ? (

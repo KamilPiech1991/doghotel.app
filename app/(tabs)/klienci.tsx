@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../../src/store';
-import { sizeLabel } from '../../src/lib/types';
+import { dogSizeText, incompleteList } from '../../src/lib/incomplete';
 import { Button, DogAvatars, Field, Note, Screen, Tile } from '../../src/ui/components';
 import { buildClientExport, exportFileName } from '../../src/lib/exportClients';
 import { today } from '../../src/lib/dates';
@@ -25,9 +25,10 @@ export default function Clients() {
     }
   };
   const q = search.trim().toLowerCase();
+  const todo = new Set(incompleteList(db).map(x => x.owner.id));
   const list = db.owners
     .filter(o => `${o.name} ${o.phone} ${db.dogs.filter(d => d.ownerId === o.id).map(d => d.name).join(' ')}`.toLowerCase().includes(q))
-    .sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+    .sort((a, b) => Number(todo.has(b.id)) - Number(todo.has(a.id)) || a.name.localeCompare(b.name, 'pl'));
 
   return (
     <Screen home title="Klienci i psy">
@@ -43,7 +44,8 @@ export default function Clients() {
             key={o.id}
             leading={dogs.length ? <DogAvatars dogs={dogs} size={38} /> : undefined}
             label={o.name}
-            sub={`${o.phone || 'brak telefonu'} · ${dogs.length ? dogs.map(d => `${d.name} (${sizeLabel[d.size].toLowerCase()})`).join(', ') : 'brak psów'}`}
+            tint={todo.has(o.id) ? '#FFE9AE' : undefined}
+            sub={`${o.phone || 'brak telefonu'} · ${dogs.length ? dogs.map(d => `${d.name} (${dogSizeText(d)})`).join(', ') : 'brak psów'}`}
             onPress={() => router.push(`/klient/${o.id}`)}
           />
         );

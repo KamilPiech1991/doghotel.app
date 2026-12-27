@@ -5,13 +5,13 @@ import { useStore } from '../store';
 import { freeKennels, kennelNumbers, ownerName } from '../lib/booking';
 import { kennelColor } from '../lib/colors';
 import { displayDayBrief, isValidDateKey, isValidTime, parseLocal, today } from '../lib/dates';
-import { sizeLabel } from '../lib/types';
+import { dogSizeText } from '../lib/incomplete';
 import { normalize } from '../lib/voice';
 import { Button, DogAvatar, Field, H1, Note, Panel, Row, Screen, Tile, Warning } from '../ui/components';
 import { colors } from '../ui/theme';
 import { HourPicker, MonthPicker, StayInput, stayPrice, StaySummary, useSaveStay } from './stayParts';
 
-export type StayPreset = { ownerId?: string; kennel?: number; date?: string; dogIds?: string[]; arrivalTime?: string; departureDate?: string; departureTime?: string };
+export type StayPreset = { ownerId?: string; kennel?: number; date?: string; dogIds?: string[]; arrivalTime?: string; departureDate?: string; departureTime?: string; newDog?: string };
 
 const LIMIT = 6;
 const validDate = (d?: string) => (d && isValidDateKey(d) ? d : null);
@@ -30,7 +30,9 @@ export function StayWizard({ preset = {} }: { preset?: StayPreset }) {
   const [pickKennel, setPickKennel] = useState(false);
   const [notes, setNotes] = useState('');
   const [search, setSearch] = useState('');
-  const complete = dogIds.length > 0 && !!arrivalDate && !!departureDate;
+  // imię psa, którego nie ma w kartotece (undefined = wybieramy z listy)
+  const [newDog, setNewDog] = useState<string | undefined>(preset.newDog);
+  const complete = (dogIds.length > 0 || !!newDog?.trim()) && !!arrivalDate && !!departureDate;
   const [step, setStep] = useState(complete ? 4 : 1);
   // poprawka z podsumowania („Zmień”) wraca prosto do podsumowania
   const [fixing, setFixing] = useState(false);
@@ -39,8 +41,8 @@ export function StayWizard({ preset = {} }: { preset?: StayPreset }) {
   const departure = departureDate ? parseLocal(departureDate, departureTime) : null;
   const free = freeKennels(db, arrival, departure);
   const kennel = chosenKennel !== null && free.includes(chosenKennel) ? chosenKennel : free[0] ?? null;
-  const ownerId = db.dogs.find(d => d.id === dogIds[0])?.ownerId ?? '';
-  const stay: StayInput = { ownerId, dogIds, kennel, arrival, departure, notes };
+  const ownerId = newDog !== undefined ? preset.ownerId ?? '' : db.dogs.find(d => d.id === dogIds[0])?.ownerId ?? '';
+  const stay: StayInput = { newDog, ownerId, dogIds: newDog !== undefined ? [] : dogIds, kennel, arrival, departure, notes };
   const price = stayPrice(db, stay);
   const wrongOrder = !!arrival && !!departure && Date.parse(departure) <= Date.parse(arrival);
 
@@ -49,7 +51,7 @@ export function StayWizard({ preset = {} }: { preset?: StayPreset }) {
   const back = () => {
     if (fixing) { setFixing(false); return setStep(4); }
     if (step > 1) return setStep(step - 1);
-    router.canGoBack() ? router.back() : router.navigate('/');
+    router.canGoBack() ? router.back() : router.dismissTo('/');
   };
 
   const toggleDog = (id: string) => {
@@ -75,17 +77,27 @@ export function StayWizard({ preset = {} }: { preset?: StayPreset }) {
         </View>
       </View>
 
-      {step === 1 ? (
+      {step === 1 && newDog !== undefined ? (
+        <>
+          <H1>Jak ma na imię nowy pies?</H1>
+          <Field label="Imię psa" value={newDog} onChange={setNewDog} placeholder="np. Burek" />
+          <Note>Telefon właściciela i resztę danych uzupełnisz później.</Note>
+          {nextButton(!!newDog.trim())}
+          <Button title="Wybiorę z listy" kind="outline" onPress={() => setNewDog(undefined)} />
+        </>
+      ) : null}
+
+      {step === 1 && newDog === undefined ? (
         <>
           <H1>Który pies?</H1>
           {db.dogs.length > LIMIT ? <Field label="Szukaj" value={search} onChange={setSearch} placeholder="Imię psa lub nazwisko" /> : null}
           {dogs.slice(0, LIMIT).map(d => (
-            <Tile key={d.id} leading={<DogAvatar dog={d} size={48} />} label={`${dogIds.includes(d.id) ? '✓ ' : ''}${d.name}`} sub={`${ownerName(db, d.ownerId)} · ${sizeLabel[d.size].toLowerCase()}`} active={dogIds.includes(d.id)} onPress={() => toggleDog(d.id)} />
+            <Tile key={d.id} leading={<DogAvatar dog={d} size={48} />} label={`${dogIds.includes(d.id) ? '✓ ' : ''}${d.name}`} sub={`${ownerName(db, d.ownerId)} · ${dogSizeText(d)}`} active={dogIds.includes(d.id)} onPress={() => toggleDog(d.id)} />
           ))}
           {dogs.length > LIMIT ? <Note>Nie widać psa? Wpisz imię w polu „Szukaj”.</Note> : null}
           {!dogs.length ? <Note>Nie ma takiego psa w kartotece.</Note> : null}
           {nextButton(dogIds.length > 0)}
-          <Button title="To nowy pies" kind="outline" onPress={() => router.push(preset.ownerId ? `/klient/${preset.ownerId}` : '/klient/nowy')} />
+          <Button title="To nowy pies" kind="outline" onPress={() => { setDogIds([]); setNewDog(''); }} />
         </>
       ) : null}
 
@@ -125,10 +137,10 @@ export function StayWizard({ preset = {} }: { preset?: StayPreset }) {
             ) : null}
             {chosenKennel !== null && chosenKennel !== kennel && kennel ? <Note>Boks {chosenKennel} jest w tym czasie zajęty. Wolny jest boks {kennel}.</Note> : null}
             {!kennel ? <Warning>W tym czasie nie ma wolnego boksu. Zmień termin.</Warning> : null}
-            {price.total === null ? price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
+            {price.total === null && !price.pending ? price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
           </Panel>
           <Field label="Uwagi: karmienie, leki (jeśli są)" value={notes} onChange={setNotes} multiline />
-          <Button title={saving ? 'Zapisuję…' : 'Tak, zapisz'} onPress={() => save(stay)} disabled={saving || !kennel || price.total === null} />
+          <Button title={saving ? 'Zapisuję…' : 'Tak, zapisz'} onPress={() => save(stay)} disabled={saving || !kennel || (price.total === null && !price.pending)} />
         </>
       ) : null}
     </Screen>

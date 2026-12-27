@@ -1,10 +1,13 @@
 import { Dog, Settings, Size } from './types';
 import { dateKey, displayShort, pln } from './dates';
+import { isDogIncomplete } from './incomplete';
 
 const sizeOrder: Record<Size, number> = { small: 0, medium: 1, large: 2 };
 const DAY = 86_400_000;
 
-export type Quote = { total: number | null; days: number; details: string[]; missing: string[] };
+export type Quote = { total: number | null; days: number; details: string[]; missing: string[]; /** cena będzie znana po uzupełnieniu danych psa – pobyt można zapisać bez niej */ pending?: boolean };
+
+export const PENDING_PRICE = 'po uzupełnieniu danych psa';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -20,6 +23,7 @@ export function quote(settings: Settings, dogs: Dog[], arrival: string | null, d
   if (!arrival || !departure || !(Date.parse(departure) > Date.parse(arrival)))
     return { total: null, days: 0, details: [], missing: ['Nieprawidłowy termin'] };
   if (!dogs.length) return { total: null, days: 0, details: [], missing: ['Wybierz psa'] };
+  if (dogs.some(isDogIncomplete)) return { total: null, days: 0, details: [], missing: [`Cena: ${PENDING_PRICE}`], pending: true };
   if (dogs.length > 2)
     return { total: null, days: 0, details: [], missing: ['Brak zatwierdzonej reguły cenowej dla 3 lub więcej psów'] };
 
