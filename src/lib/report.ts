@@ -3,12 +3,10 @@ import type { SheetData } from 'write-excel-file/universal';
 import { dogNames, ownerName } from './booking';
 import { localDateKey } from './dates';
 import { monthLabel, monthOf, plusMonths, summarize } from './history';
+import { stayDays } from './pricing';
 import { Booking, DB } from './types';
 import { cells, ExportSheet } from './exportClients';
 
-const DAY = 86_400_000;
-/** Doby liczone tak jak w cenniku: każde rozpoczęte 24 godziny od przyjazdu. */
-export const stayDays = (b: Pick<Booking, 'arrival' | 'departure'>) => Math.max(1, Math.ceil((Date.parse(b.departure) - Date.parse(b.arrival)) / DAY));
 export const dueOf = (b: Booking) => (b.status === 'cancelled' || b.total === null ? 0 : Math.max(0, Math.round((b.total - b.paid) * 100) / 100));
 
 export type Report = { month: string; stays: Booking[]; revenue: number; paid: number; unpaid: number; dogs: number; days: number; /** pobyty bez ceny, bo brakuje danych psa */ unpriced: number };

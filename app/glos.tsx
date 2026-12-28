@@ -7,6 +7,7 @@ import { dogNamesAnd, ownerName } from '../src/lib/booking';
 import { formatCare, lastCare } from '../src/lib/care';
 import { displayMoment, parseLocal, today, zl } from '../src/lib/dates';
 import { bookingNeedsData, isOwnerIncomplete } from '../src/lib/incomplete';
+import { holidayNote } from '../src/lib/pricing';
 import { chooseDog, parseVoiceBooking, VoiceDraft } from '../src/lib/voice';
 import { StayInput, stayPrice, useSaveStay } from '../src/screens/stayParts';
 import { Button, Facts, Field, H2, KennelBadge, Note, Panel, Screen, Text, Tile, Warning } from '../src/ui/components';
@@ -58,6 +59,7 @@ export default function VoiceBooking() {
     notes: isNew ? undefined : formatCare(lastCare(db, draft.dogs.map(d => d.id))),
   };
   const price = stay ? stayPrice(db, stay) : null;
+  const extra = price && holidayNote(price, price.total);
   const choosing = !!draft?.candidates.length && !isNew;
   const problems = draft?.problems.filter(m => !(isNew && m.startsWith('To imię ma kilka psów'))) ?? [];
   const ready = !!stay && !choosing && !problems.length && !!stay.kennel && (price?.total != null || !!price?.pending) && (!isNew || !!stay.newDog?.trim());
@@ -145,6 +147,7 @@ export default function VoiceBooking() {
               !!stay.kennel && ['Boks', String(stay.kennel)],
               ready && ['Cena', price?.total == null ? 'po uzupełnieniu danych' : zl(price.total)],
             ]} />
+            {ready && extra ? <Note>{extra}</Note> : null}
             {draft.notes.filter(n => n.startsWith('Boks')).map(n => <Note key={n}>{n}</Note>)}
             {problems.map(m => <Warning key={m}>{m}</Warning>)}
             {!isNew && draft.dogs.length && !problems.length && !price?.pending ? price?.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
@@ -166,6 +169,7 @@ function Saved({ id, onUndone }: { id: string; onUndone: () => void }) {
   if (!b) return <Screen title="Pobyt cofnięty"><Button title="Powiem jeszcze raz" onPress={onUndone} /></Screen>;
   const owner = db.owners.find(o => o.id === b.ownerId);
   const needs = bookingNeedsData(db, b);
+  const extra = holidayNote(stayPrice(db, b), b.total);
 
   const undo = async () => {
     setBusy(true);
@@ -195,6 +199,7 @@ function Saved({ id, onUndone }: { id: string; onUndone: () => void }) {
           </View>
         </View>
         <Facts rows={[['Przyjazd', displayMoment(b.arrival)], ['Odbiór', displayMoment(b.departure)], ['Cena', b.total === null ? 'po uzupełnieniu danych' : zl(b.total)]]} />
+        {extra ? <Note>{extra}</Note> : null}
       </Panel>
       {needs ? (
         <View style={{ padding: 16, borderRadius: 20, backgroundColor: colors.amberSoft, gap: 12 }}>

@@ -18,6 +18,12 @@ describe('mapowanie wierszy bazy', () => {
     expect(b.arrival).toBe('2026-12-10T09:00:00.000Z');
   });
 
+  it('autora pobytu tylko czyta – zapisuje go baza', () => {
+    const b = bookingFromRow({ ...bookingToRow(db.bookings[0]), created_by: 'anna@hotel.pl' });
+    expect(b.createdBy).toBe('anna@hotel.pl');
+    expect(bookingToRow(b)).not.toHaveProperty('created_by');
+  });
+
   it('ustawienia', () => {
     expect(settingsFromRow({ kennel_count: 9, rates: { small: 1, medium: 2, large: 3 }, deposit_percent: '30.00', cleaning_minutes: 60, special_periods: [] }).depositPercent).toBe(30);
   });

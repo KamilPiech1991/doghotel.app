@@ -6,6 +6,8 @@ export type DogRow = { id: string; owner_id: string; name: string; size: Dog['si
 export type BookingRow = {
   id: string; owner_id: string; dog_ids: string[]; kennel: number; arrival: string; departure: string;
   status: Booking['status']; total: number | string | null; deposit: number | string; paid: number | string; notes: string | null; created_at: string;
+  /** tylko do odczytu; brak kolumny = skrypt autor-i-zdjecia.sql nie był uruchomiony */
+  created_by?: string | null;
 };
 export type SettingsRow = { kennel_count: number; rates: Settings['rates']; deposit_percent: number | string; cleaning_minutes: number; special_periods: Settings['specialPeriods'] };
 
@@ -29,7 +31,7 @@ export const bookingFromRow = (r: BookingRow): Booking => ({
   id: r.id, ownerId: r.owner_id, dogIds: r.dog_ids ?? [], kennel: r.kennel,
   arrival: iso(r.arrival), departure: iso(r.departure), status: r.status,
   total: r.total === null ? null : num(r.total), deposit: num(r.deposit), paid: num(r.paid),
-  notes: opt(r.notes), createdAt: iso(r.created_at),
+  notes: opt(r.notes), createdAt: iso(r.created_at), ...(r.created_by ? { createdBy: r.created_by } : null),
 });
 export const bookingToRow = (b: Booking): BookingRow => ({
   id: b.id, owner_id: b.ownerId, dog_ids: b.dogIds, kennel: b.kennel, arrival: b.arrival, departure: b.departure,

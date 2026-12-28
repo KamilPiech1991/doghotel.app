@@ -88,12 +88,17 @@ strzałka „Wróć” w lewym górnym rogu każdego widoku poza startowym.
   (zapis w `bookings.notes`, `src/lib/care.ts` – bez zmian w bazie).
 - **Nowy pies bez kartoteki:** wystarczy imię, pobyt od razu trafia do kalendarza, a o brakujących danych przypomina widok powiadomień
   (`src/lib/incomplete.ts`).
+- **Cena:** liczy się sama z cennika, a w pobycie można wpisać własną; drugi pies tego samego właściciela w jednym boksie ma 50% rabatu.
+- **Kto dodał pobyt i zdjęcia psów:** działają po uruchomieniu [`supabase/autor-i-zdjecia.sql`](supabase/autor-i-zdjecia.sql) ([instrukcja](docs/instrukcja-autor-i-zdjecia.md)). Autora wpisuje baza; zdjęcia nie wchodzą do kopii zapasowej.
 - **Powiadomienia:** dzwonek kołysze się, gdy są nowe; na telefonie usuwa się je przesunięciem palca w bok (tylko na tym urządzeniu i na dany dzień, pobyt zostaje); push na telefon i komputer.
 
 ### Zasady do zatwierdzenia z hotelem
 
-Cennik 70/80/100 zł, doba = rozpoczęte 24 h od przyjazdu, −50% na mniejszego z dwóch psów, brak reguły dla 3+ psów,
-30% zaliczki, 60 min na sprzątanie – to wartości przykładowe z prototypu (`src/lib/pricing.ts`, `src/lib/data.ts`).
+Doba = rozpoczęte 24 h od przyjazdu z 2 godzinami na odbiór bez dopłaty; doba zaczynająca się w święto ustawowe (także w Wigilię): +50%
+(`src/lib/pricing.ts`, `src/lib/holidays.ts`) – zgodnie z cennikiem hotelu.
+
+Do zatwierdzenia: −50% na mniejszego z dwóch psów, brak reguły dla 3+ psów, 60 min na sprzątanie. Cennik hotelu ma też zasady,
+których aplikacja nie liczy: opieka indywidualna, dwa psy w osobnych boksach, pobyt do 4 godzin.
 
 ## Dla programisty
 
@@ -135,5 +140,5 @@ na GitHub Pages. Jednorazowo trzeba włączyć: **Settings → Pages → Build a
 
 ## Kolejne etapy
 
-1. Okresy specjalne w cenniku (święta) w ustawieniach, przypomnienia SMS, raport na telefonie.
+1. Własne stawki w wybranych okresach, przypomnienia SMS, raport na telefonie.
 2. Aplikacja na Androida/iPhone'a z tego samego kodu (EAS Build).

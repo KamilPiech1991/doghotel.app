@@ -5,10 +5,11 @@ import { useStore } from '../store';
 import { freeKennels, kennelNumbers } from '../lib/booking';
 import { Care, CareKey, emptyCare, formatCare, hasCare, lastCare, parseCare } from '../lib/care';
 import { isValidDateKey, isValidTime, localDateKey, localTime, parseLocal, plusDays, today, zl } from '../lib/dates';
-import { isDogIncomplete, splitDogNames } from '../lib/incomplete';
-import { capitalize, searchDogs } from '../lib/search';
-import { Dog } from '../lib/types';
-import { Button, Field, H2, Note, st, Tap, Text, Warning } from '../ui/components';
+import { isDogIncomplete, isOwnerIncomplete, splitDogNames } from '../lib/incomplete';
+import { holidayNote, parseAmount } from '../lib/pricing';
+import { capitalize, plain, searchDogs } from '../lib/search';
+import { Dog, Size, sizeLabel, sizes } from '../lib/types';
+import { Button, Field, H2, Note, Row, st, Tap, Text, Tile, Warning } from '../ui/components';
 import { cardShadow, colors, weight } from '../ui/theme';
 import { CareInputs, dogInfo, keepsPrice, KennelPicker, stayPrice, TermField, useSaveStay } from './stayParts';
 
@@ -25,6 +26,8 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const [query, setQuery] = useState('');
   const [dogIds, setDogIds] = useState<string[]>(old?.dogIds ?? (preset.dogIds ?? []).filter(id => db.dogs.some(d => d.id === id)));
   const [newDog, setNewDog] = useState<string | undefined>(preset.newDog?.trim() || undefined);
+  const [newSizes, setNewSizes] = useState<(Size | null)[]>([]);
+  const [ownText, setOwnText] = useState<string | null>(null);
   const [from, setFrom] = useState(old ? localDateKey(old.arrival) : validDate(preset.date) ?? today());
   const [fromHour, setFromHour] = useState(old ? localTime(old.arrival) : validTime(preset.arrivalTime, '10:00'));
   const [to, setTo] = useState(old ? localDateKey(old.departure) : validDate(preset.departureDate) ?? plusDays(from, 2));
@@ -48,31 +51,47 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const free = freeKennels(db, arrival, departure, bookingId);
   const kennel = chosen !== null && free.includes(chosen) ? chosen : free[0] ?? null;
   const dogs = dogIds.map(id => db.dogs.find(d => d.id === id)).filter((d): d is Dog => !!d);
-  const ownerId = newDog !== undefined ? preset.ownerId ?? '' : dogs[0]?.ownerId ?? '';
+  const ownerId = dogs[0]?.ownerId ?? (newDog !== undefined ? preset.ownerId ?? '' : '');
   const owner = db.owners.find(o => o.id === ownerId);
   const hasDog = dogs.length > 0 || newDog !== undefined;
-  const price = stayPrice(db, { newDog, dogIds, arrival, departure });
-  const total = newDog === undefined && keepsPrice(old, { dogIds, arrival, departure }) ? old!.total : price.total;
+  const added = newDog === undefined ? [] : splitDogNames(newDog);
+  const names = [...dogs.map(d => d.name), ...added];
+  const siblings = ownerId ? db.dogs.filter(d => d.ownerId === ownerId && !dogIds.includes(d.id)) : [];
+  const price = stayPrice(db, { newDog, newSizes, dogIds, arrival, departure });
+  const own = ownText === null ? null : parseAmount(ownText);
+  const ownWrong = own !== null && !(own >= 0);
+  const listed = newDog === undefined && keepsPrice(old, { dogIds, arrival, departure }) ? old!.total : price.total;
+  const total = ownWrong ? null : own ?? listed;
   const wrongOrder = !!arrival && !!departure && departure <= arrival;
 
   const pickDogs = (ids: string[]) => {
-    setDogIds(ids); setNewDog(undefined); setQuery('');
+    setDogIds(ids); setNewDog(undefined); setNewSizes([]); setQuery('');
     if (!careTouched) setCare(ids.length ? lastCare(db, ids) : emptyCare());
   };
   // ten sam pies nie może być w dwóch miejscach naraz – ostrzegamy, ale nie blokujemy
   const twice = arrival && departure ? dogs.filter(d => db.bookings.some(b => b.id !== bookingId && b.status !== 'cancelled' && b.dogIds.includes(d.id) && b.arrival < departure && b.departure > arrival)).map(d => d.name) : [];
-  const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : total === null && !price.pending ? 'Popraw pobyt' : '';
+  const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : ownWrong ? 'Popraw cenę' : total === null && !price.pending ? 'Popraw pobyt' : '';
 
   return {
-    db, old, query, setQuery, dogs, newDog, owner, hasDog, from, fromHour, to, toHour, kennel, chosen, free, care, price, total, wrongOrder, saving, block, preset, twice,
+    db, old, names, added, newSizes, siblings, query, setQuery, dogs, newDog, owner, hasDog, from, fromHour, to, toHour, kennel, chosen, free, care, price, listed, total, ownText, setOwnText, ownWrong, wrongOrder, saving, block, preset, twice,
     pickDogs,
-    addNew: (name: string) => { setDogIds([]); setNewDog(name); setQuery(''); if (!careTouched) setCare(emptyCare()); },
+    addNew: (name: string) => { setDogIds([]); setNewDog(name); setNewSizes([]); setQuery(''); if (!careTouched) setCare(emptyCare()); },
+    /** Drugi pies tego samego właściciela: znany z kartoteki albo zupełnie nowy. */
+    addSecond: (text: string) => {
+      const name = splitDogNames(text)[0];
+      if (!name) return;
+      const known = siblings.find(d => plain(d.name) === plain(name));
+      if (!known) setNewDog([...added, name].join(', '));
+      else if (newDog === undefined) pickDogs([...dogIds, known.id]);
+      else setDogIds([...dogIds, known.id]);
+    },
+    setNewSize: (i: number, size: Size) => setNewSizes(p => added.map((_, k) => (k === i ? size : p[k] ?? null))),
     clearDog: () => { pickDogs([]); },
     setFrom: (d: string) => { if (to < d) setTo(plusDays(d, Math.max(1, days(from, to)))); setFrom(d); },
     setTo, setFromHour, setToHour, setKennel,
     setCare: (key: CareKey, text: string) => { setCareTouched(true); setCare(c => ({ ...c, [key]: text })); },
     submit: async () => {
-      const id = await save({ newDog, ownerId, dogIds: newDog !== undefined ? [] : dogIds, kennel, arrival, departure, notes: formatCare(care) }, old);
+      const id = await save({ newDog, newSizes, ownerId, dogIds, ownTotal: own, kennel, arrival, departure, notes: formatCare(care) }, old);
       if (id) onSaved(id);
     },
   };
@@ -81,13 +100,17 @@ export type StayFormState = ReturnType<typeof useStayForm>;
 
 /** Cena i przycisk zapisu – na telefonie przypięte do dołu ekranu. */
 export function StaySave({ f }: { f: StayFormState }) {
+  const extra = f.hasDog ? holidayNote(f.price, f.total) : null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-      <View>
-        <Text style={{ fontSize: 17, lineHeight: 22, color: colors.muted }}>Cena</Text>
-        <Text style={{ fontSize: 24, lineHeight: 29, fontWeight: weight.bold, color: colors.ink }}>{!f.hasDog ? '–' : f.total === null ? 'później' : zl(f.total)}</Text>
+    <View style={{ gap: 10 }}>
+      {extra ? <Text style={{ fontSize: 18, lineHeight: 24, color: colors.ink }}>{extra}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <View>
+          <Text style={{ fontSize: 17, lineHeight: 22, color: colors.muted }}>Cena</Text>
+          <Text style={{ fontSize: 24, lineHeight: 29, fontWeight: weight.bold, color: colors.ink }}>{!f.hasDog ? '–' : f.total === null ? (f.ownWrong ? '–' : 'później') : zl(f.total)}</Text>
+        </View>
+        <Button size="big" title={f.saving ? 'Zapisuję…' : f.block || (f.old ? 'Zapisz zmiany' : 'Zapisz pobyt')} disabled={f.saving || !!f.block} onPress={f.submit} style={{ flex: 1 }} />
       </View>
-      <Button size="big" title={f.saving ? 'Zapisuję…' : f.block || (f.old ? 'Zapisz zmiany' : 'Zapisz pobyt')} disabled={f.saving || !!f.block} onPress={f.submit} style={{ flex: 1 }} />
     </View>
   );
 }
@@ -97,9 +120,15 @@ export function StayFields({ f }: { f: StayFormState }) {
   const q = f.query.trim();
   const own = !q && f.preset.ownerId ? db.dogs.filter(d => d.ownerId === f.preset.ownerId) : [];
   const matches = q ? searchDogs(db, q) : own.map(dog => ({ dog, owner: db.owners.find(o => o.id === dog.ownerId) }));
-  const siblings = f.dogs.length ? db.dogs.filter(d => d.ownerId === f.dogs[0].ownerId && !f.dogs.includes(d)) : [];
-  const amber = f.newDog !== undefined || f.dogs.some(isDogIncomplete);
-  const names = f.newDog !== undefined ? splitDogNames(f.newDog) : f.dogs.map(d => d.name);
+  const [second, setSecond] = useState<string | null>(null);
+  const { names } = f;
+  const amber = f.added.some((_, i) => !f.newSizes[i]) || f.dogs.some(isDogIncomplete);
+  // u nieznanego właściciela wszystkie dane i tak uzupełnia się później, na jednym ekranie
+  const askSize = !!f.owner && !isOwnerIncomplete(f.owner);
+  const info = [
+    ...f.dogs.map(d => ({ name: d.name, text: dogInfo(d) })),
+    ...f.added.map((name, i) => { const size = f.newSizes[i]; return { name, text: size ? `nowy pies, ${sizeLabel[size].toLowerCase()}` : 'nowy pies, dane uzupełnisz później' }; }),
+  ];
 
   return (
     <View style={{ gap: 18 }}>
@@ -125,14 +154,31 @@ export function StayFields({ f }: { f: StayFormState }) {
           <View style={{ padding: 14, paddingLeft: 16, borderRadius: 18, backgroundColor: amber ? colors.amberSoft : colors.secondary, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontSize: 23, lineHeight: 29, fontWeight: weight.bold, color: colors.ink }}>{names.join(' i ')}</Text>
-              <Text style={{ fontSize: 18, lineHeight: 25, color: colors.ink }}>{f.newDog !== undefined ? 'Nowy pies, dane uzupełnisz później' : f.dogs.length === 1 ? dogInfo(f.dogs[0]) : f.dogs.map(d => `${d.name}: ${dogInfo(d)}`).join('\n')}</Text>
+              <Text style={{ fontSize: 18, lineHeight: 25, color: colors.ink }}>{info.length === 1 ? info[0].text : info.map(x => `${x.name}: ${x.text}`).join('\n')}</Text>
               {f.owner ? <Text style={{ fontSize: 18, lineHeight: 25, color: colors.ink }}>{[f.owner.name, f.owner.phone.replace(/\s/g, '\u00a0')].filter(Boolean).join(', ')}</Text> : null}
             </View>
-            <Button size="small" title="Zmień" label="Zmień psa" onPress={f.clearDog} kind="secondary" style={{ backgroundColor: colors.white }} />
+            <Button size="small" title="Zmień" label="Zmień psa" onPress={() => { f.clearDog(); setSecond(null); }} kind="secondary" style={{ backgroundColor: colors.white }} />
           </View>
-          {siblings.length && f.dogs.length < 2 ? (
+          {askSize ? f.added.map((name, i) => (
+            <View key={i} style={{ gap: 7, paddingTop: 4 }}>
+              <Text style={st.label}>Jaki duży jest {name}?</Text>
+              <Row>{sizes.map(s => <Tile key={s} label={sizeLabel[s]} active={f.newSizes[i] === s} onPress={() => f.setNewSize(i, s)} style={{ flex: 1 }} />)}</Row>
+            </View>
+          )) : null}
+          {names.length === 2 ? <Note>Dwa psy w jednym boksie: drugi, mniejszy pies ma 50% rabatu.</Note> : null}
+          {names.length === 1 && second === null ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {siblings.map(d => <Button key={d.id} size="small" kind="secondary" icon="plus" title={`Dodaj też: ${d.name}`} onPress={() => f.pickDogs([...f.dogs.map(x => x.id), d.id])} />)}
+              {f.siblings.map(d => <Button key={d.id} size="small" kind="secondary" icon="plus" title={`Dodaj też: ${d.name}`} onPress={() => f.addSecond(d.name)} />)}
+              <Button size="small" kind="secondary" icon="plus" title={f.siblings.length ? 'Inny pies' : 'Dodaj drugiego psa'} label="Dodaj drugiego psa tego samego właściciela" onPress={() => setSecond('')} />
+            </View>
+          ) : null}
+          {names.length === 1 && second !== null ? (
+            <View style={{ gap: 8, paddingTop: 4 }}>
+              <Field strong label="Imię drugiego psa" value={second} onChange={setSecond} hint="Pies tego samego właściciela, w tym samym boksie." />
+              <Row>
+                <Button title="Dodaj" label="Dodaj drugiego psa" disabled={!/\p{L}/u.test(second)} onPress={() => { f.addSecond(second); setSecond(null); }} style={{ flex: 1 }} />
+                <Button title="Anuluj" kind="secondary" onPress={() => setSecond(null)} style={{ flex: 1 }} />
+              </Row>
             </View>
           ) : null}
         </View>
@@ -149,7 +195,7 @@ export function StayFields({ f }: { f: StayFormState }) {
         {f.chosen !== null && f.chosen !== f.kennel && f.kennel && !f.wrongOrder ? <Warning>Boks {f.chosen} jest wtedy zajęty. Wybrano wolny boks {f.kennel}.</Warning> : null}
         {!f.kennel && !f.wrongOrder ? <Warning>W tym terminie nie ma wolnego boksu. Zmień dni.</Warning> : null}
       </View>
-      {f.hasDog && f.total === null && !f.price.pending && !f.wrongOrder ? f.price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
+      {f.hasDog && f.total === null && !f.ownWrong && !f.price.pending && !f.wrongOrder ? f.price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
 
       <View style={{ gap: 14 }}>
         <View style={{ paddingHorizontal: 4 }}>
@@ -158,6 +204,22 @@ export function StayFields({ f }: { f: StayFormState }) {
         </View>
         <CareInputs value={f.care} onChange={f.setCare} />
       </View>
+
+      {f.hasDog && !f.wrongOrder ? (
+        <View style={{ gap: 10 }}>
+          <View style={{ paddingHorizontal: 4 }}>
+            <H2>Cena</H2>
+            <Note>{f.listed === null ? 'Policzy się po uzupełnieniu danych psa.' : f.price.total !== null && f.listed !== f.price.total ? `Zapisana: ${zl(f.listed)}. Według cennika: ${zl(f.price.total)}.` : `Według cennika: ${zl(f.listed)}.`}</Note>
+          </View>
+          {f.ownText === null ? <Button kind="secondary" title="Wpisz własną cenę" onPress={() => f.setOwnText('')} /> : (
+            <>
+              <Field strong label="Własna cena za cały pobyt (zł)" value={f.ownText} onChange={f.setOwnText} keyboardType="decimal-pad" />
+              {f.ownWrong ? <Warning>Wpisz samą kwotę, np. 320 albo 320,50.</Warning> : null}
+              <Button kind="secondary" title="Zostaw wyliczoną cenę" onPress={() => f.setOwnText(null)} />
+            </>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }

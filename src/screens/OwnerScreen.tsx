@@ -10,6 +10,7 @@ import { dogColor, nextDogColor } from '../lib/colors';
 import { dogStays } from '../lib/history';
 import { dogSizeText, incompleteList, isDogIncomplete, isOwnerIncomplete } from '../lib/incomplete';
 import { View } from 'react-native';
+import { DogPhoto } from '../ui/DogPhoto';
 import { colors } from '../ui/theme';
 
 type DogDraft = { id?: string; name: string; size: Size; weight: string; breed: string; notes: string; color: string };
@@ -106,6 +107,7 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
               ) : (
                 <>
                   <H2>{d.name}</H2>
+                  <DogPhoto dogId={d.id} name={d.name} />
                   <Note>{[dogSizeText(d), d.weight ? `${d.weight} kg` : '', d.breed].filter(Boolean).join(', ')}</Note>
                   {d.notes ? <Note>Uwagi: {d.notes}</Note> : null}
                   {(() => { const stays = dogStays(db, d.id); return <Note>{stays.length ? `Pobyty: ${stays.length}, ostatni ${displayDate(stays[0].arrival).slice(0, 10)}` : 'Jeszcze nie było u nas.'}</Note>; })()}

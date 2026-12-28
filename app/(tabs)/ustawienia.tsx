@@ -80,7 +80,8 @@ export default function SettingsScreen() {
 
       <Panel>
         <H2>Cennik (zł za dobę)</H2>
-        <Warning>Stawki przykładowe – do zatwierdzenia z hotelem. Doba = rozpoczęte 24 godziny od przyjazdu. Drugi, mniejszy pies: −50%.</Warning>
+        <Note>Doba to 24 godziny od przyjazdu, a na odbiór są jeszcze 2 godziny bez dopłaty. Drugi, mniejszy pies: −50%.</Note>
+        <Note>Każdy dzień świąteczny: +50% do ceny doby. Dopłata dolicza się sama we wszystkie święta ustawowe, także w Wigilię.</Note>
         {sizes.map(size => (
           <NumberField key={size} label={`Pies ${sizeLabel[size].toLowerCase()}`} value={s.rates[size]} onChange={v => updateSettings({ rates: { ...s.rates, [size]: v } })} />
         ))}
