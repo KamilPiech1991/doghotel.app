@@ -200,7 +200,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const deleteBooking = useCallback((id: string) => commit(() => remote.deleteBooking(id), p => ({ ...p, bookings: p.bookings.filter(b => b.id !== id) })), [commit]);
 
   const setStatus = useCallback((id: string, status: BookingStatus) => commit(() => remote.setStatus(id, status), p => ({
-    ...p, bookings: p.bookings.map(b => (b.id === id ? { ...b, status } : b)),
+    ...p, bookings: p.bookings.map(b => (b.id === id ? { ...b, status, pickedUpAt: status === 'checked_out' ? new Date().toISOString() : undefined } : b)),
   })), [commit]);
 
   const addPayment = useCallback(async (id: string, amount: number) => {

@@ -2,7 +2,7 @@ import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
-import { arrivalsOn, bookingsOnDay, departuresOn, dogNamesAnd, kennelNumbers } from '../lib/booking';
+import { arrivalsOn, busyKennelsOn, departuresOn, dogNamesAnd, kennelNumbers } from '../lib/booking';
 import { freeOnDay } from '../lib/calendar';
 import { kennelColor } from '../lib/colors';
 import { displayDayBrief, localTime } from '../lib/dates';
@@ -37,7 +37,7 @@ export function PhoneStart() {
   const t = useToday();
   const arrivals = arrivalsOn(db, t);
   const departures = departuresOn(db, t);
-  const busy = new Set(bookingsOnDay(db, t).map(b => b.kennel));
+  const busy = busyKennelsOn(db, t);
   const [weekday, date] = capitalize(displayDayBrief(t)).split(', ');
 
   const row = (b: Booking, what: string) => (

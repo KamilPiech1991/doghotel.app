@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useStore } from '../store';
-import { freeKennels, kennelNumbers } from '../lib/booking';
+import { endOf, freeHour, freeKennels, kennelNumbers } from '../lib/booking';
 import { Care, CareKey, emptyCare, formatCare, hasCare, lastCare, parseCare } from '../lib/care';
 import { isValidDateKey, isValidTime, localDateKey, localTime, parseLocal, plusDays, today, zl } from '../lib/dates';
 import { isDogIncomplete, isOwnerIncomplete, splitDogNames } from '../lib/incomplete';
@@ -29,7 +29,7 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const [newSizes, setNewSizes] = useState<(Size | null)[]>([]);
   const [ownText, setOwnText] = useState<string | null>(null);
   const [from, setFrom] = useState(old ? localDateKey(old.arrival) : validDate(preset.date) ?? today());
-  const [fromHour, setFromHour] = useState(old ? localTime(old.arrival) : validTime(preset.arrivalTime, '10:00'));
+  const [fromHour, setFromHour] = useState(() => (old ? localTime(old.arrival) : preset.arrivalTime || !preset.kennel ? validTime(preset.arrivalTime, '10:00') : freeHour(db, preset.kennel, from, '10:00')));
   const [to, setTo] = useState(old ? localDateKey(old.departure) : validDate(preset.departureDate) ?? plusDays(from, 2));
   const [toHour, setToHour] = useState(old ? localTime(old.departure) : validTime(preset.departureTime, '15:00'));
   const [chosen, setKennel] = useState<number | null>(old?.kennel ?? preset.kennel ?? null);
@@ -43,6 +43,7 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
     if (pKennel) setKennel(pKennel);
     const d = validDate(pDate);
     if (d) { setTo(t => plusDays(d, Math.max(0, days(from, t)))); setFrom(d); }
+    if (pKennel && !preset.arrivalTime) setFromHour(h => freeHour(db, pKennel, d ?? from, h));
     // celowo tylko po zmianie wskazanego pola
   }, [pKennel, pDate]);
 
@@ -69,7 +70,7 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
     if (!careTouched) setCare(ids.length ? lastCare(db, ids) : emptyCare());
   };
   // ten sam pies nie może być w dwóch miejscach naraz – ostrzegamy, ale nie blokujemy
-  const twice = arrival && departure ? dogs.filter(d => db.bookings.some(b => b.id !== bookingId && b.status !== 'cancelled' && b.dogIds.includes(d.id) && b.arrival < departure && b.departure > arrival)).map(d => d.name) : [];
+  const twice = arrival && departure ? dogs.filter(d => db.bookings.some(b => b.id !== bookingId && b.status !== 'cancelled' && b.dogIds.includes(d.id) && b.arrival < departure && endOf(b) > arrival)).map(d => d.name) : [];
   const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : ownWrong ? 'Popraw cenę' : total === null && !price.pending ? 'Popraw pobyt' : '';
 
   return {

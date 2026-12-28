@@ -43,8 +43,8 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
   const dogNotes = db.dogs.filter(d => b.dogIds.includes(d.id) && d.notes && !bookingNeedsData(db, b));
 
   const change = async (status: BookingStatus, question: string, okLabel: string, destructive = false) => {
-    if (status === 'reserved' && !isKennelFree(db, b.kennel, b.arrival, b.departure, b.id))
-      return notify('Nie można przywrócić', `Boks ${b.kennel} jest już zajęty w tym terminie. Dodaj nowy pobyt w innym boksie.`);
+    if ((status === 'reserved' || b.status === 'checked_out') && !isKennelFree(db, b.kennel, b.arrival, b.departure, b.id))
+      return notify(status === 'reserved' ? 'Nie można przywrócić' : 'Nie można cofnąć odbioru', `Boks ${b.kennel} jest już zajęty w tym terminie. ${status === 'reserved' ? 'Dodaj nowy pobyt w innym boksie.' : 'Najpierw przenieś kolejny pobyt do innego boksu.'}`);
     if (await confirm(question, `${names}, boks ${b.kennel}`, okLabel, destructive)) await setStatus(b.id, status);
   };
 
@@ -98,6 +98,7 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
         <Facts rows={[
           ['Przyjazd', displayMoment(b.arrival)],
           ['Odbiór', displayMoment(b.departure)],
+          b.status === 'checked_out' && !!b.pickedUpAt && ['Odebrany', displayMoment(b.pickedUpAt)],
           ['Klient', known ? owner.name : 'do uzupełnienia'],
           ['Telefon', owner?.phone || 'brak'],
           ['Cena', b.total === null ? PENDING_PRICE : zl(b.total)],

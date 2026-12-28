@@ -44,6 +44,7 @@ pojawiają się automatycznie. Każda osoba loguje się swoim e-mailem i hasłem
    Następnie *Actions → Testy i publikacja na GitHub Pages → Run workflow* (albo dowolny push na `main`).
 
 Co pilnuje baza (niezależnie od telefonu, z którego ktoś zapisuje):
+- od potwierdzenia odbioru boks jest od razu wolny (w bazie po uruchomieniu `supabase/autor-i-zdjecia.sql`),
 - boks nie może być zajęty dwa razy w tym samym czasie (z czasem na sprzątanie w obie strony) – gdy dwie osoby
   rezerwują ten sam boks jednocześnie, druga dostaje komunikat „Boks jest zajęty”;
 - psy w rezerwacji muszą należeć do tego klienta;

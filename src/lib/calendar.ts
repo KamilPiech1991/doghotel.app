@@ -1,6 +1,6 @@
 // Położenie pobytów w siatce kalendarza. Dzień ma dwie połówki: pies przyjeżdża i wyjeżdża w połowie dnia,
 // dzięki czemu w dniu zmiany widać oba pobyty obok siebie.
-import { bookingsOnDay } from './booking';
+import { bookingsOnDay, busyKennelsOn, endOf } from './booking';
 import { fromKey, localDateKey } from './dates';
 import { Booking, DB } from './types';
 
@@ -14,7 +14,7 @@ export function kennelBars(db: DB, kennel: number, days: string[]): Bar[] {
     .filter(b => b.kennel === kennel && b.status !== 'cancelled')
     .map(booking => {
       const a = diff(localDateKey(booking.arrival), days[0]) * 2 + 1;
-      const d = diff(localDateKey(booking.departure), days[0]) * 2 + 1;
+      const d = diff(localDateKey(endOf(booking)), days[0]) * 2 + 1;
       // pobyt w jednym dniu też musi być widoczny
       return { booking, from: Math.max(0, a), to: Math.min(max, Math.max(d, a + 1)) };
     })
@@ -22,7 +22,7 @@ export function kennelBars(db: DB, kennel: number, days: string[]): Bar[] {
     .sort((x, y) => x.from - y.from);
 }
 
-export const freeOnDay = (db: DB, day: string) => db.settings.kennelCount - new Set(bookingsOnDay(db, day).map(b => b.kennel)).size;
+export const freeOnDay = (db: DB, day: string) => db.settings.kennelCount - busyKennelsOn(db, day).size;
 export const staysOnDay = (db: DB, day: string) => bookingsOnDay(db, day).sort((a, b) => a.kennel - b.kennel || a.arrival.localeCompare(b.arrival));
 
 /** Dni miesiąca „RRRR-MM”. */

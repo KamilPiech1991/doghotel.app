@@ -1,7 +1,13 @@
 import { Booking, DB } from './types';
-import { dayRange } from './dates';
+import { dayRange, hourOptions, parseLocal } from './dates';
 
 const active = (b: Booking) => b.status !== 'cancelled';
+
+/** Po potwierdzeniu odbioru boks jest od razu wolny, bez czekania na planowaną godzinę i na sprzątanie. */
+const released = (b: Booking) => b.status === 'checked_out' && !!b.pickedUpAt;
+
+/** Faktyczny koniec pobytu: planowany odbiór albo wcześniejsze potwierdzenie. Spóźnione kliknięcie nie wydłuża pobytu. */
+export const endOf = (b: Booking) => (released(b) && Date.parse(b.pickedUpAt!) < Date.parse(b.departure) ? b.pickedUpAt! : b.departure);
 
 /**
  * Czy dwa pobyty kolidują, wliczając czas na sprzątanie boksu.
@@ -27,7 +33,7 @@ export const kennelNumbers = (db: DB) => Array.from({ length: db.settings.kennel
 
 export const conflictingBookings = (db: DB, kennel: number, arrival: string, departure: string, excludeId?: string) =>
   db.bookings.filter(
-    b => b.id !== excludeId && b.kennel === kennel && active(b) &&
+    b => b.id !== excludeId && b.kennel === kennel && active(b) && !released(b) &&
       conflicts(arrival, departure, b.arrival, b.departure, db.settings.cleaningMinutes),
   );
 
@@ -37,11 +43,22 @@ export const isKennelFree = (db: DB, kennel: number, arrival: string | null, dep
 export const freeKennels = (db: DB, arrival: string | null, departure: string | null, excludeId?: string) =>
   kennelNumbers(db).filter(k => isKennelFree(db, k, arrival, departure, excludeId));
 
+/** Godzina przyjazdu do wskazanego boksu: podana, a gdy boks jest wtedy zajęty – pierwsza późniejsza wolna tego dnia. */
+export const freeHour = (db: DB, kennel: number, key: string, hour: string) =>
+  hourOptions.filter(h => h >= hour).find(h => {
+    const at = parseLocal(key, h);
+    return isKennelFree(db, kennel, at, at && new Date(Date.parse(at) + 60_000).toISOString());
+  }) ?? hour;
+
 /** Pobyty, które choć częściowo przypadają na dany LOKALNY dzień. */
 export const bookingsOnDay = (db: DB, key: string) => {
   const [start, end] = dayRange(key);
-  return db.bookings.filter(b => active(b) && Date.parse(b.arrival) < end && Date.parse(b.departure) > start);
+  return db.bookings.filter(b => active(b) && Date.parse(b.arrival) < end && Date.parse(endOf(b)) > start);
 };
+
+/** Boksy zajęte danego dnia. W dniu odbioru boks przestaje się liczyć, gdy odbiór jest potwierdzony. */
+export const busyKennelsOn = (db: DB, key: string) =>
+  new Set(bookingsOnDay(db, key).filter(b => !(b.status === 'checked_out' && startsOn(endOf(b), key))).map(b => b.kennel));
 
 const startsOn = (iso: string, key: string) => {
   const [start, end] = dayRange(key);
