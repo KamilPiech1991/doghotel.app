@@ -51,6 +51,7 @@ begin
         'arrival', to_char(b.arrival at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'departure', to_char(b.departure at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'status', b.status, 'deposit', b.deposit, 'paid', b.paid, 'notes', b.notes,
+        'createdBy', to_jsonb(b) ->> 'created_by', -- kolumna jest dopiero po uruchomieniu autor-i-zdjecia.sql
         'createdAt', to_char(b.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
       )) || jsonb_build_object('total', b.total) order by b.arrival, b.id), '[]')
       from public.bookings b),

@@ -135,7 +135,7 @@ export function DesktopHome() {
 
 function NewPanel({ preset, onClose, onSaved, onDraft }: { preset: StayPreset; onClose: () => void; onSaved: (id: string) => void; onDraft: (d: Draft) => void }) {
   const f = useStayForm({ preset, onSaved });
-  const name = (f.newDog !== undefined ? splitDogNames(f.newDog) : f.dogs.map(d => d.name)).join(', ') || 'nowy pobyt';
+  const name = f.names.join(', ') || 'nowy pobyt';
   useEffect(() => onDraft({ kennel: f.kennel, from: f.from, to: f.to, name }), [f.kennel, f.from, f.to, name]);
   return (
     <Panel style={{ borderRadius: 24, padding: 22, gap: 18 }}>

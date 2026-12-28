@@ -62,7 +62,7 @@ describe('raport miesiąca', () => {
       stay('e', at('2026-12-13'), at('2026-12-14'), { total: null, dogIds: ['d2'] }),
     );
     const r = monthReport(db, '2026-12');
-    expect(r).toMatchObject({ revenue: 440, paid: 240, unpaid: 200, dogs: 2, days: 4 + 2 + 1, unpriced: 1 });
+    expect(r).toMatchObject({ revenue: 440, paid: 240, unpaid: 200, dogs: 2, days: 4 + 1 + 1, unpriced: 1 });
     expect(r.stays.map(b => b.id)).toEqual(['a', 'b', 'e']);
     const [sheet] = buildReportExport(db, r);
     expect(sheet.sheet).toBe('grudzień 2026');

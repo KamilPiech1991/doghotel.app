@@ -7,6 +7,7 @@ import { demoDb, emptyDb, LEGACY_KEYS, migrate, STORAGE_KEY } from './lib/data';
 import { nextDogColor } from './lib/colors';
 import { isStaff, loadAll, remote, remoteEnabled, subscribeChanges, supabase } from './backend/supabase';
 import { friendlyError } from './backend/mapping';
+import { forgetPhotos } from './photos';
 import { notify } from './ui/dialog';
 import { colors } from './ui/theme';
 import { LoginScreen, NoAccessScreen, ErrorScreen } from './screens/LoginScreen';
@@ -168,9 +169,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return ok ? owner.id : null;
   }, [commit]);
 
-  const deleteOwner = useCallback((id: string) => commit(() => remote.deleteOwner(id), p => ({
-    ...p, owners: p.owners.filter(o => o.id !== id), dogs: p.dogs.filter(d => d.ownerId !== id),
-  })), [commit]);
+  const deleteOwner = useCallback(async (id: string) => {
+    const dogIds = dbRef.current.dogs.filter(d => d.ownerId === id).map(d => d.id);
+    const ok = await commit(() => remote.deleteOwner(id), p => ({
+      ...p, owners: p.owners.filter(o => o.id !== id), dogs: p.dogs.filter(d => d.ownerId !== id),
+    }));
+    if (ok) forgetPhotos(dogIds);
+    return ok;
+  }, [commit]);
 
   const saveDog = useCallback<Store['saveDog']>(async d => {
     const existing = d.id ? dbRef.current.dogs.find(x => x.id === d.id) : undefined;
@@ -181,7 +187,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return ok ? dog.id : null;
   }, [commit]);
 
-  const deleteDog = useCallback((id: string) => commit(() => remote.deleteDog(id), p => ({ ...p, dogs: p.dogs.filter(d => d.id !== id) })), [commit]);
+  const deleteDog = useCallback(async (id: string) => {
+    const ok = await commit(() => remote.deleteDog(id), p => ({ ...p, dogs: p.dogs.filter(d => d.id !== id) }));
+    if (ok) forgetPhotos([id]);
+    return ok;
+  }, [commit]);
 
   const saveBooking = useCallback((b: Booking) => commit(() => remote.saveBooking(b), p => ({
     ...p, bookings: p.bookings.some(x => x.id === b.id) ? p.bookings.map(x => (x.id === b.id ? b : x)) : [...p.bookings, b],

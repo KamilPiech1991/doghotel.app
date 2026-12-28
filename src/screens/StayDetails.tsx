@@ -5,15 +5,15 @@ import { router } from 'expo-router';
 import { useStore } from '../store';
 import { dogNamesAnd, isKennelFree } from '../lib/booking';
 import { Care, formatCare, parseCare } from '../lib/care';
-import { displayMoment, zl } from '../lib/dates';
+import { displayDate, displayMoment, localDateKey, today, zl } from '../lib/dates';
 import { bookingNeedsData, isOwnerIncomplete } from '../lib/incomplete';
-import { PENDING_PRICE } from '../lib/pricing';
+import { depositFor, holidayNote, parseAmount, PENDING_PRICE } from '../lib/pricing';
 import { dueOf } from '../lib/report';
 import { Booking, BookingStatus, statusLabel } from '../lib/types';
 import { confirm, notify } from '../ui/dialog';
 import { Button, CallButton, Facts, Field, H2, KennelBadge, Note, Panel, Row, Text } from '../ui/components';
 import { colors, weight } from '../ui/theme';
-import { CareInputs, CareView } from './stayParts';
+import { CareInputs, CareView, stayPrice } from './stayParts';
 
 /** Najważniejszy następny krok: potwierdzenie przyjazdu albo odbioru. */
 export function StayAction({ b }: { b: Booking }) {
@@ -26,11 +26,18 @@ export function StayAction({ b }: { b: Booking }) {
 export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean; onClose?: () => void }) {
   const { db, setStatus, addPayment, saveBooking } = useStore();
   const [amount, setAmount] = useState<string | null>(null);
+  const [newPrice, setNewPrice] = useState<string | null>(null);
   const [draft, setDraft] = useState<Care | null>(null);
   const [saving, setSaving] = useState(false);
   const owner = db.owners.find(o => o.id === b.ownerId);
   const names = dogNamesAnd(db, b);
   const due = dueOf(b);
+  const price = stayPrice(db, b);
+  const extra = holidayNote(price, b.total);
+  // cena zapisana może być inna niż w cenniku: wpisana ręcznie albo sprzed zmiany zasad; dawno zakończonych pobytów nie porównujemy
+  const current = b.status !== 'cancelled' && (b.status !== 'checked_out' || localDateKey(b.departure) >= today());
+  const listed = current && price.total !== null && price.total !== b.total ? price.total : null;
+  const listedNote = listed === null ? null : [`Według cennika: ${zl(listed)}`, holidayNote(price, listed)].filter(Boolean).join('. ');
   const care = parseCare(b.notes);
   const known = owner && !isOwnerIncomplete(owner);
   const dogNotes = db.dogs.filter(d => b.dogIds.includes(d.id) && d.notes && !bookingNeedsData(db, b));
@@ -45,6 +52,18 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
     const n = Number((amount ?? '').replace(/\s/g, '').replace(',', '.'));
     if (!Number.isFinite(n) || n === 0) return notify('Wpisz kwotę wpłaty', 'Np. 120 albo 120,50. Kwota z minusem oznacza zwrot.');
     if (await confirm(n > 0 ? 'Zapisać wpłatę?' : 'Zapisać zwrot?', zl(Math.abs(n)), 'Zapisz')) if (await addPayment(b.id, n)) setAmount(null);
+  };
+
+  const savePrice = async () => {
+    const n = parseAmount(newPrice ?? '');
+    if (n === null || !(n >= 0)) return notify('Wpisz cenę pobytu', 'Sama kwota, np. 320 albo 320,50.');
+    if (n === b.total) return setNewPrice(null);
+    if (!(await confirm('Zmienić cenę pobytu?', b.total === null ? `${names}: ${zl(n)}.` : `${names}: było ${zl(b.total)}, będzie ${zl(n)}.`, 'Zmień cenę'))) return;
+    setSaving(true);
+    // wpłaconej już zaliczki nie zmieniamy
+    const paidDeposit = b.total !== null && b.paid >= b.deposit;
+    if (await saveBooking({ ...b, total: n, deposit: paidDeposit ? b.deposit : depositFor(n, db.settings.depositPercent) })) setNewPrice(null);
+    setSaving(false);
   };
 
   const saveCare = async () => {
@@ -70,7 +89,7 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
 
       {bookingNeedsData(db, b) ? (
         <View style={{ padding: 16, borderRadius: 20, backgroundColor: colors.amberSoft, gap: 12 }}>
-          <Text style={{ fontSize: 19, lineHeight: 26, color: colors.ink }}>Nie znamy jeszcze wszystkich danych psa. Cena policzy się po ich uzupełnieniu.</Text>
+          <Text style={{ fontSize: 19, lineHeight: 26, color: colors.ink }}>{b.total === null ? 'Nie znamy jeszcze wszystkich danych psa. Cena policzy się po ich uzupełnieniu.' : 'Nie znamy jeszcze wszystkich danych psa.'}</Text>
           <Button kind="dark" title="Uzupełnij dane" onPress={() => router.push(`/uzupelnij/${b.ownerId}`)} />
         </View>
       ) : null}
@@ -86,6 +105,8 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
           due > 0 && ['Do zapłaty', zl(due)],
           b.status === 'reserved' && b.paid < b.deposit && ['Zaliczka', `${zl(b.deposit)}, jeszcze niewpłacona`],
         ]} labelWidth={106} />
+        {extra || listedNote ? <Note>{extra ?? listedNote}</Note> : null}
+        {b.createdBy ? <View style={{ marginTop: 10 }}><Note>{`Dodane przez: ${b.createdBy}\n${displayDate(b.createdAt)}`}</Note></View> : null}
       </Box>
 
       <Box style={line}>
@@ -106,6 +127,14 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
             {b.status !== 'checked_out' ? <Button kind="secondary" title="Zmień pobyt" onPress={() => router.push(`/pobyt/${b.id}/edytuj`)} style={{ flex: 1 }} /> : null}
             <Button kind="secondary" title={amount === null ? 'Dodaj wpłatę' : 'Zamknij wpłatę'} onPress={() => setAmount(amount === null ? '' : null)} style={{ flex: 1 }} />
           </Row>
+          <Button kind="secondary" title={newPrice === null ? 'Zmień cenę' : 'Zamknij zmianę ceny'} onPress={() => setNewPrice(newPrice !== null ? null : b.total === null ? '' : String(b.total).replace('.', ','))} />
+          {newPrice !== null ? (
+            <Panel style={panel ? { backgroundColor: colors.soft, boxShadow: undefined } : undefined}>
+              <Field label="Cena za cały pobyt (zł)" value={newPrice} onChange={setNewPrice} keyboardType="decimal-pad" />
+              {listed !== null ? <Button kind="secondary" title={`Wstaw z cennika: ${zl(listed)}`} onPress={() => setNewPrice(String(listed).replace('.', ','))} /> : null}
+              <Button title="Zapisz cenę" disabled={saving} onPress={savePrice} />
+            </Panel>
+          ) : null}
           {amount !== null ? (
             <Panel style={panel ? { backgroundColor: colors.soft, boxShadow: undefined } : undefined}>
               <Field label="Kwota wpłaty (zł)" value={amount} onChange={setAmount} keyboardType="decimal-pad" />

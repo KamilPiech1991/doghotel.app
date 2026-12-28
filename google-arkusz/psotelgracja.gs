@@ -188,7 +188,7 @@ function zbudujTabele(dane) {
       new Date(b.arrival), new Date(b.departure), b.kennel,
       tekst(b.dogIds.map(function (id) { return pies[id] ? pies[id].name : '?'; }).join(', ')), tekst(o.name), tekst(o.phone), STATUS[b.status],
       bezCeny ? '' : b.total, b.deposit, b.paid, bezCeny && b.status !== 'cancelled' ? '' : grosze(doZaplaty(b)),
-      tekst(opieka.food), tekst(opieka.meds), tekst(opieka.info),
+      tekst(opieka.food), tekst(opieka.meds), tekst(opieka.info), tekst(b.createdBy),
     ];
   });
 
@@ -204,9 +204,9 @@ function zbudujTabele(dane) {
       wiersze: [['Pies', 'Klient', 'Telefon', 'Wielkość', 'Waga (kg)', 'Rasa', 'Liczba pobytów', 'Ostatni pobyt', 'Uwagi']].concat(psy),
     },
     {
-      nazwa: 'Pobyty', szerokosci: [130, 130, 55, 160, 210, 120, 115, 90, 95, 105, 115, 220, 220, 260],
-      formaty: [CHWILA, CHWILA, LICZBA, TEKST, TEKST, TEKST, TEKST, KWOTA, KWOTA, KWOTA, KWOTA, TEKST, TEKST, TEKST],
-      wiersze: [['Przyjazd', 'Odbiór', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Zaliczka (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Karmienie', 'Leki', 'Informacje od właściciela']].concat(pobyty),
+      nazwa: 'Pobyty', szerokosci: [130, 130, 55, 160, 210, 120, 115, 90, 95, 105, 115, 220, 220, 260, 200],
+      formaty: [CHWILA, CHWILA, LICZBA, TEKST, TEKST, TEKST, TEKST, KWOTA, KWOTA, KWOTA, KWOTA, TEKST, TEKST, TEKST, TEKST],
+      wiersze: [['Przyjazd', 'Odbiór', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Zaliczka (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Karmienie', 'Leki', 'Informacje od właściciela', 'Dodane przez']].concat(pobyty),
     },
   ];
 }

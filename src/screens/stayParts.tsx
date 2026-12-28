@@ -7,9 +7,9 @@ import { Care, CareKey, careFields } from '../lib/care';
 import { nextDogColor, kennelColor } from '../lib/colors';
 import { displayDay, displayMid, plusDays, today, weekStart } from '../lib/dates';
 import { monthLabel, monthOf, plusMonths } from '../lib/history';
-import { dogSizeText, placeholderDogNotes, placeholderOwnerName, splitDogNames } from '../lib/incomplete';
-import { depositFor, quote } from '../lib/pricing';
-import { Booking, DB, Dog, Owner, uid } from '../lib/types';
+import { dogSizeText, isDogIncomplete, placeholderDogNotes, placeholderOwnerName, splitDogNames } from '../lib/incomplete';
+import { depositFor, Quote, quote } from '../lib/pricing';
+import { Booking, DB, Dog, Owner, Size, uid } from '../lib/types';
 import { notify } from '../ui/dialog';
 import { ArrowButton, Field, HourSelect, st, Tap, Text } from '../ui/components';
 import { cardShadow, colors, weight } from '../ui/theme';
@@ -18,12 +18,23 @@ export type StayInput = {
   ownerId: string; dogIds: string[]; kennel: number | null; arrival: string | null; departure: string | null; notes?: string;
   /** Imię (imiona) psa spoza kartoteki – zostanie założony razem z pobytem, dane do uzupełnienia później. */
   newDog?: string;
+  /** Wielkości nowych psów, po kolei jak imiona; bez niej cena policzy się dopiero po uzupełnieniu danych. */
+  newSizes?: (Size | null)[];
+  /** Cena wpisana ręcznie zamiast wyliczonej z cennika. */
+  ownTotal?: number | null;
 };
 
-export const stayPrice = (db: DB, s: Pick<StayInput, 'dogIds' | 'arrival' | 'departure' | 'newDog'>) =>
-  s.newDog !== undefined
-    ? { total: null, days: 0, details: [], missing: [], pending: true }
-    : quote(db.settings, db.dogs.filter(d => s.dogIds.includes(d.id)), s.arrival, s.departure);
+const newDogDrafts = (s: Pick<StayInput, 'newDog' | 'newSizes'>): Omit<Dog, 'id' | 'ownerId'>[] =>
+  (s.newDog === undefined ? [] : splitDogNames(s.newDog)).map((name, i) => {
+    const size = s.newSizes?.[i];
+    return size ? { name, size } : { name, size: 'medium', notes: placeholderDogNotes };
+  });
+
+export const stayPrice = (db: DB, s: Pick<StayInput, 'dogIds' | 'arrival' | 'departure' | 'newDog' | 'newSizes'>): Quote => {
+  const added = newDogDrafts(s);
+  if (s.newDog !== undefined && (!added.length || added.some(isDogIncomplete))) return { total: null, days: 0, details: [], missing: [], pending: true };
+  return quote(db.settings, [...db.dogs.filter(d => s.dogIds.includes(d.id)), ...added.map((d, i) => ({ ...d, id: `nowy-${i}`, ownerId: '' }))], s.arrival, s.departure);
+};
 
 /** Zmiana samego boksu albo opieki nie przelicza ceny ustalonej wcześniej (np. po starym cenniku). */
 export const keepsPrice = (old: Booking | undefined, s: Pick<StayInput, 'dogIds' | 'arrival' | 'departure'>): old is Booking & { total: number } =>
@@ -39,13 +50,14 @@ export function useSaveStay() {
   const save = async (s: StayInput, old?: Booking): Promise<string | null> => {
     const stop = (title: string, message: string) => { notify(title, message); return null; };
     // nowy pies: zakładamy go razem z pobytem (właściciel zastępczy, jeśli nie wiadomo, czyj to pies)
-    const names = s.newDog === undefined ? [] : splitDogNames(s.newDog);
+    const drafts = newDogDrafts(s);
+    const names = drafts.map(d => d.name);
     if (s.newDog !== undefined && !names.length) return stop('Jak ma na imię pies?', 'Wpisz imię psa, resztę danych uzupełnisz później.');
     const newOwner: Owner | null = names.length && !s.ownerId ? { id: uid(), name: placeholderOwnerName(names), phone: '' } : null;
     const ownerId = newOwner?.id ?? s.ownerId;
     const newDogs: Dog[] = [];
-    for (const name of names) newDogs.push({ id: uid(), ownerId, name, size: 'medium', notes: placeholderDogNotes, color: nextDogColor([...db.dogs, ...newDogs], ownerId) });
-    const dogIds = names.length ? newDogs.map(d => d.id) : s.dogIds;
+    for (const d of drafts) newDogs.push({ ...d, id: uid(), ownerId, color: nextDogColor([...db.dogs, ...newDogs], ownerId) });
+    const dogIds = [...s.dogIds, ...newDogs.map(d => d.id)];
 
     const after: DB = { ...db, owners: newOwner ? [...db.owners, newOwner] : db.owners, dogs: [...db.dogs, ...newDogs] };
     const errors = validateBooking(after, { ...s, id: old?.id, ownerId, dogIds });
@@ -53,14 +65,16 @@ export function useSaveStay() {
 
     const samePrice = keepsPrice(old, { dogIds, arrival: s.arrival, departure: s.departure });
     const price = stayPrice(after, { dogIds, arrival: s.arrival, departure: s.departure });
-    if (!samePrice && price.total === null && !price.pending) return stop('Nie mogę policzyć ceny', price.missing.join('\n'));
+    const own = s.ownTotal ?? null;
+    if (own === null && !samePrice && price.total === null && !price.pending) return stop('Nie mogę policzyć ceny', price.missing.join('\n'));
 
+    const total = own ?? (samePrice ? old.total : price.total);
     const b: Booking = {
       id: old?.id ?? uid(), ownerId, dogIds, kennel: s.kennel!, arrival: s.arrival!, departure: s.departure!,
       status: old?.status ?? 'reserved',
-      total: samePrice ? old.total : price.total,
-      deposit: samePrice ? old.deposit : price.total === null ? 0 : depositFor(price.total, db.settings.depositPercent),
-      paid: old?.paid ?? 0, notes: s.notes?.trim() || undefined, createdAt: old?.createdAt ?? new Date().toISOString(),
+      total,
+      deposit: samePrice && total === old.total ? old.deposit : total === null ? 0 : depositFor(total, db.settings.depositPercent),
+      paid: old?.paid ?? 0, notes: s.notes?.trim() || undefined, createdAt: old?.createdAt ?? new Date().toISOString(), createdBy: old?.createdBy,
     };
     setSaving(true);
     let ok = newOwner ? !!(await saveOwner(newOwner)) : true;

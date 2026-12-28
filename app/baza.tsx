@@ -67,6 +67,8 @@ export default function Base() {
     }
   };
 
+  // autor (początek e-maila) zajmuje miejsce telefonu, żeby kwoty zmieściły się na ekranie; cały e-mail jest w szczegółach
+  const authors = db.bookings.some(b => b.createdBy);
   return (
     <Screen
       full
@@ -129,10 +131,10 @@ export default function Base() {
           {shown && tab === 'pobyty' ? (
             <Table
               minWidth={1080} strong={3}
-              columns={[{ title: 'Przyjazd', width: 104 }, { title: 'Odbiór', width: 104 }, { title: 'Boks', width: 46 }, { title: 'Psy', flex: 1.1 }, { title: 'Klient', flex: 1.5 }, { title: 'Telefon', width: 122 }, { title: 'Status', width: 116 }, { title: 'Cena', width: 92, right: true }, { title: 'Wpłacono', width: 92, right: true }, { title: 'Do zapłaty', width: 98, right: true }]}
+              columns={[{ title: 'Przyjazd', width: 104 }, { title: 'Odbiór', width: 104 }, { title: 'Boks', width: 46 }, { title: 'Psy', flex: 1.1 }, { title: 'Klient', flex: 1.5 }, authors ? { title: 'Dodane przez', width: 122 } : { title: 'Telefon', width: 122 }, { title: 'Status', width: 116 }, { title: 'Cena', width: 92, right: true }, { title: 'Wpłacono', width: 92, right: true }, { title: 'Do zapłaty', width: 98, right: true }]}
               rows={stays.slice(0, limit).map(b => ({
                 id: b.id, label: `${dogNames(db, b)}, ${date(b.arrival)}`, onPress: () => openStay(b.id, true),
-                cells: [date(b.arrival), date(b.departure), <KennelBadge n={b.kennel} size={34} />, dogNames(db, b), ownerName(db, b.ownerId), db.owners.find(o => o.id === b.ownerId)?.phone ?? '', { upcoming: 'nadchodzi', current: 'na miejscu', finished: 'zakończony', cancelled: 'anulowany' }[bookingPhase(b)], b.total === null ? 'później' : zl(b.total), zl(b.paid), <Due open={dueOf(b) > 0} text={zl(dueOf(b))} />],
+                cells: [date(b.arrival), date(b.departure), <KennelBadge n={b.kennel} size={34} />, dogNames(db, b), ownerName(db, b.ownerId), authors ? b.createdBy?.split('@')[0] ?? '' : db.owners.find(o => o.id === b.ownerId)?.phone ?? '', { upcoming: 'nadchodzi', current: 'na miejscu', finished: 'zakończony', cancelled: 'anulowany' }[bookingPhase(b)], b.total === null ? 'później' : zl(b.total), zl(b.paid), <Due open={dueOf(b) > 0} text={zl(dueOf(b))} />],
               }))}
             />
           ) : null}

@@ -36,6 +36,8 @@ export type Booking = {
   paid: number;
   notes?: string;
   createdAt: string;
+  /** E-mail konta, które dodało pobyt – wpisuje go baza (supabase/autor-i-zdjecia.sql). */
+  createdBy?: string;
 };
 
 export type Rates = Record<Size, number>;
