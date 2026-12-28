@@ -95,7 +95,8 @@ function pobierzDane(kod) {
         method: 'post',
         contentType: 'application/json',
         headers: { apikey: KLUCZ_PUBLICZNY },
-        payload: JSON.stringify({ p_code: kod }),
+        // adres arkusza trafia do bazy, żeby przycisk „Otwórz Arkusz Google” w aplikacji wiedział, dokąd prowadzić
+        payload: JSON.stringify({ p_code: kod, p_url: SpreadsheetApp.getActiveSpreadsheet().getUrl() }),
         muteHttpExceptions: true,
       });
       if (odpowiedz.getResponseCode() < 500) break;
@@ -181,11 +182,13 @@ function zbudujTabele(dane) {
   // najnowsze na górze
   var pobyty = dane.bookings.slice().sort(poPrzyjezdzie).reverse().map(function (b) {
     var o = wlasciciel[b.ownerId] || { name: '', phone: '' };
+    var opieka = podzielUwagi(b.notes);
     var bezCeny = b.total === null || b.total === undefined;
     return [
       new Date(b.arrival), new Date(b.departure), b.kennel,
       tekst(b.dogIds.map(function (id) { return pies[id] ? pies[id].name : '?'; }).join(', ')), tekst(o.name), tekst(o.phone), STATUS[b.status],
-      bezCeny ? '' : b.total, b.deposit, b.paid, bezCeny && b.status !== 'cancelled' ? '' : grosze(doZaplaty(b)), tekst(b.notes),
+      bezCeny ? '' : b.total, b.deposit, b.paid, bezCeny && b.status !== 'cancelled' ? '' : grosze(doZaplaty(b)),
+      tekst(opieka.food), tekst(opieka.meds), tekst(opieka.info),
     ];
   });
 
@@ -201,11 +204,23 @@ function zbudujTabele(dane) {
       wiersze: [['Pies', 'Klient', 'Telefon', 'Wielkość', 'Waga (kg)', 'Rasa', 'Liczba pobytów', 'Ostatni pobyt', 'Uwagi']].concat(psy),
     },
     {
-      nazwa: 'Pobyty', szerokosci: [130, 130, 55, 160, 210, 120, 115, 90, 95, 105, 115, 260],
-      formaty: [CHWILA, CHWILA, LICZBA, TEKST, TEKST, TEKST, TEKST, KWOTA, KWOTA, KWOTA, KWOTA, TEKST],
-      wiersze: [['Przyjazd', 'Odbiór', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Zaliczka (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Uwagi']].concat(pobyty),
+      nazwa: 'Pobyty', szerokosci: [130, 130, 55, 160, 210, 120, 115, 90, 95, 105, 115, 220, 220, 260],
+      formaty: [CHWILA, CHWILA, LICZBA, TEKST, TEKST, TEKST, TEKST, KWOTA, KWOTA, KWOTA, KWOTA, TEKST, TEKST, TEKST],
+      wiersze: [['Przyjazd', 'Odbiór', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Zaliczka (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Karmienie', 'Leki', 'Informacje od właściciela']].concat(pobyty),
     },
   ];
+}
+
+/** Karmienie, leki i informacje od właściciela – tak samo jak w aplikacji (src/lib/care.ts). */
+function podzielUwagi(uwagi) {
+  var pola = { 'Karmienie:': 'food', 'Leki:': 'meds', 'Informacje od właściciela:': 'info' };
+  var wynik = { food: '', meds: '', info: '' }, pole = 'info';
+  (uwagi || '').replace(/^Dodano głosem: „[^”]*”\s*/, '').split('\n').forEach(function (linia) {
+    Object.keys(pola).forEach(function (p) { if (linia.indexOf(p) === 0) { pole = pola[p]; linia = linia.slice(p.length); } });
+    wynik[pole] += (wynik[pole] ? '\n' : '') + linia;
+  });
+  for (var k in wynik) wynik[k] = wynik[k].trim();
+  return wynik;
 }
 
 function grosze(n) { return Math.round(n * 100) / 100; }

@@ -10,14 +10,15 @@ create table if not exists public.sheet_access (
   code_hash text not null,
   created_at timestamptz not null default now()
 );
+alter table public.sheet_access add column if not exists url text; -- adres arkusza, podaje go sam skrypt
 alter table public.sheet_access enable row level security; -- bez reguł: nikt z internetu nie zajrzy do tej tabeli
 revoke all on public.sheet_access from public, anon, authenticated;
 
 -- Komplet danych w formacie kopii zapasowej aplikacji (src/lib/types.ts → DB).
-create or replace function public.sheet_export(p_code text)
+drop function if exists public.sheet_export(text);
+create or replace function public.sheet_export(p_code text, p_url text default null)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
@@ -27,6 +28,10 @@ begin
     where a.code_hash = encode(sha256(convert_to(coalesce(p_code, ''), 'UTF8')), 'hex')
   ) then
     raise exception 'Nieprawidłowy kod arkusza.' using errcode = '42501', hint = 'SHEET_CODE';
+  end if;
+
+  if p_url ~ '^https://docs\.google\.com/spreadsheets/' then
+    update public.sheet_access a set url = p_url where a.url is distinct from p_url;
   end if;
 
   return jsonb_build_object(
@@ -58,8 +63,19 @@ begin
 end;
 $$;
 
-revoke all on function public.sheet_export(text) from public;
-grant execute on function public.sheet_export(text) to anon;
+revoke all on function public.sheet_export(text, text) from public;
+grant execute on function public.sheet_export(text, text) to anon;
+
+-- Adres arkusza dla przycisku „Otwórz Arkusz Google” w aplikacji – tylko dla personelu.
+create or replace function public.sheet_url()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select a.url from public.sheet_access a where public.is_staff() $$;
+revoke all on function public.sheet_url() from public, anon;
+grant execute on function public.sheet_url() to authenticated;
 
 -- Nowy kod: widać go tylko teraz, w wyniku tego zapytania.
 with nowy as materialized (

@@ -37,19 +37,32 @@ export async function isStaff(email: string): Promise<boolean> {
   return (rows ?? []).length > 0;
 }
 
+// Supabase oddaje najwyżej 1000 wierszy naraz, więc przy dużej bazie dobieramy kolejne porcje.
+const PAGE = 1000;
+async function allRows<T>(table: 'owners' | 'dogs' | 'bookings'): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const part = check(await sb().from(table).select('*').order('id').range(from, from + PAGE - 1)) as T[];
+    rows.push(...part);
+    if (part.length < PAGE) return rows;
+  }
+}
+
 export async function loadAll(): Promise<DB> {
   const [owners, dogs, bookings, settings] = await Promise.all([
-    sb().from('owners').select('*'),
-    sb().from('dogs').select('*'),
-    sb().from('bookings').select('*'),
+    allRows<OwnerRow>('owners'),
+    allRows<DogRow>('dogs'),
+    allRows<BookingRow>('bookings'),
     sb().from('settings').select('*').eq('id', 1).single(),
   ]);
-  return dbFromRows(
-    check(owners) as OwnerRow[],
-    check(dogs) as DogRow[],
-    check(bookings) as BookingRow[],
-    check(settings) as SettingsRow,
-  );
+  return dbFromRows(owners, dogs, bookings, check(settings) as SettingsRow);
+}
+
+/** Adres podłączonego Arkusza Google (null = jeszcze niepodłączony). */
+export async function sheetUrl(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('sheet_url');
+  return !error && typeof data === 'string' && data.startsWith('https://docs.google.com/') ? data : null;
 }
 
 export const remote = {
@@ -58,6 +71,7 @@ export const remote = {
   saveDog: async (d: Dog) => { check(await sb().from('dogs').upsert(dogToRow(d))); },
   deleteDog: async (id: string) => { check(await sb().from('dogs').delete().eq('id', id)); },
   saveBooking: async (b: Booking) => { check(await sb().from('bookings').upsert(bookingToRow(b))); },
+  deleteBooking: async (id: string) => { check(await sb().from('bookings').delete().eq('id', id)); },
   setStatus: async (id: string, status: Booking['status']) => { check(await sb().from('bookings').update({ status }).eq('id', id)); },
   addPayment: async (id: string, amount: number): Promise<number> =>
     Number(check(await sb().rpc('add_payment', { p_booking_id: id, p_amount: amount }))),

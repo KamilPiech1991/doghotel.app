@@ -16,9 +16,6 @@ export const isDogIncomplete = (d: Pick<Dog, 'notes'>) => !!d.notes?.startsWith(
 /** „duży”, a dla psa bez danych – „wielkość nieznana” (w bazie wielkość jest wymagana, więc stoi tam wartość zastępcza). */
 export const dogSizeText = (d: Dog) => (isDogIncomplete(d) ? 'wielkość nieznana' : sizeLabel[d.size].toLowerCase());
 
-/** Dzień, w którym okno z przypomnieniem już się pokazało (raz dziennie, bez powtarzania zaraz po zapisie pobytu). */
-export const reminder = { shownOn: '' };
-
 export type Todo = { owner: Owner; dogs: Dog[] };
 
 /** Co trzeba uzupełnić. Pomijamy przypadki, w których wszystkie pobyty anulowano (np. źle usłyszane imię). */

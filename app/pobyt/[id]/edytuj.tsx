@@ -1,7 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
-import { BookingForm } from '../../../src/screens/BookingForm';
+import { useStore } from '../../../src/store';
+import { StayFields, StaySave, useStayForm } from '../../../src/screens/StayForm';
+import { goBack, Note, Screen } from '../../../src/ui/components';
 
 export default function EditBooking() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <BookingForm key={id} bookingId={id} />;
+  const { db } = useStore();
+  if (!db.bookings.some(b => b.id === id)) return <Screen title="Zmień pobyt"><Note>Nie znaleziono pobytu.</Note></Screen>;
+  return <Form key={id} id={id} />;
+}
+
+function Form({ id }: { id: string }) {
+  const f = useStayForm({ bookingId: id, onSaved: goBack });
+  return <Screen title="Zmień pobyt" footer={<StaySave f={f} />}><StayFields f={f} /></Screen>;
 }

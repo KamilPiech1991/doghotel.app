@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../store';
 import { canDeleteDog, canDeleteOwner, dogNames } from '../lib/booking';
 import { displayDate } from '../lib/dates';
 import { Dog, Size, sizeLabel, sizes, statusLabel } from '../lib/types';
 import { confirm, notify } from '../ui/dialog';
-import { Button, DogAvatar, Field, H1, H2, H3, KennelBadge, Note, Panel, Row, Screen, st, Tile } from '../ui/components';
+import { Button, CallButton, Field, goBack, H2, H3, KennelBadge, Note, Panel, Row, Screen, st, Text, Tile } from '../ui/components';
 import { dogColor, nextDogColor } from '../lib/colors';
 import { dogStays } from '../lib/history';
 import { dogSizeText, incompleteList, isDogIncomplete, isOwnerIncomplete } from '../lib/incomplete';
 import { View } from 'react-native';
+import { colors } from '../ui/theme';
 
 type DogDraft = { id?: string; name: string; size: Size; weight: string; breed: string; notes: string; color: string };
 const emptyDog = (color: string): DogDraft => ({ name: '', size: 'small', weight: '', breed: '', notes: '', color });
@@ -26,12 +26,12 @@ export function DogForm({ initial, onSave, onCancel, saveLabel }: { initial: Dog
       <Field label="Waga w kg (opcjonalnie)" value={d.weight} onChange={weight => set({ weight })} keyboardType="decimal-pad" />
       <Field label="Rasa (opcjonalnie)" value={d.breed} onChange={breed => set({ breed })} />
       <Field label="Uwagi: karmienie, leki, zachowanie (opcjonalnie)" value={d.notes} onChange={notes => set({ notes })} multiline />
-      <Button title={saveLabel} kind="outline" onPress={async () => {
+      <Button title={saveLabel} onPress={async () => {
         if (!d.name.trim()) return notify('Wpisz imię psa');
         const ok = await onSave({ ...d, name: d.name.trim() });
         if (ok && !d.id) setD(emptyDog(d.color));
       }} />
-      {onCancel ? <Button title="Anuluj" kind="outline" onPress={onCancel} /> : null}
+      {onCancel ? <Button title="Anuluj" kind="secondary" onPress={onCancel} /> : null}
     </>
   );
 }
@@ -48,10 +48,11 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
   const [name, setName] = useState(owner?.name ?? '');
   const [phone, setPhone] = useState(owner?.phone ?? '');
   const [notes, setNotes] = useState(owner?.notes ?? '');
+  const [adding, setAdding] = useState(false);
   const [editingDog, setEditingDog] = useState<string | null>(null);
 
   if (ownerId && !owner)
-    return <Screen back title="Klient"><Note>Nie znaleziono klienta.</Note></Screen>;
+    return <Screen title="Klient"><Note>Nie znaleziono klienta.</Note></Screen>;
 
   const dogs = db.dogs.filter(d => d.ownerId === ownerId);
   const history = db.bookings.filter(b => b.ownerId === ownerId).sort((a, b) => b.arrival.localeCompare(a.arrival));
@@ -67,7 +68,7 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
   const remove = async () => {
     if (!canDeleteOwner(db, ownerId!)) return notify('Nie można usunąć', 'Ten klient ma zapisane pobyty. Usunięcie skasowałoby historię rezerwacji.');
     if (await confirm('Usunąć klienta?', `${owner!.name} i wszystkie jego psy zostaną usunięte.`, 'Usuń', true)) {
-      if (await deleteOwner(ownerId!)) router.back();
+      if (await deleteOwner(ownerId!)) goBack();
     }
   };
 
@@ -77,10 +78,9 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
   };
 
   return (
-    <Screen back title={owner ? owner.name : 'Nowy klient'}>
-      <H1>{owner ? 'Klient' : 'Nowy klient'}</H1>
+    <Screen title={owner ? owner.name : 'Nowy klient'}>
       {owner && incompleteList(db).some(x => x.owner.id === owner.id) ? (
-        <Panel style={{ backgroundColor: '#FFE9AE' }}>
+        <Panel style={{ backgroundColor: colors.amberSoft, boxShadow: undefined }}>
           <H3>Brakuje danych</H3>
           <Button title="Uzupełnij dane" onPress={() => router.push(`/uzupelnij/${owner.id}`)} />
         </Panel>
@@ -96,40 +96,40 @@ export function OwnerScreen({ ownerId }: { ownerId?: string }) {
 
       {owner ? (
         <>
-          <Button title="＋ Zarezerwuj pobyt" onPress={() => router.push(`/pobyt/nowy?ownerId=${owner.id}`)} />
-          <H2>Psy ({dogs.length})</H2>
+          <Button title="Nowy pobyt" icon="plus" onPress={() => router.push(`/pobyt/nowy?ownerId=${owner.id}`)} />
+          {owner.phone && !isOwnerIncomplete(owner) ? <CallButton phone={owner.phone} name={owner.name} title={`Zadzwoń: ${owner.phone}`} /> : null}
+          <H2>Psy</H2>
           {dogs.map(d => (
             <Panel key={d.id}>
               {editingDog === d.id ? (
                 <DogForm initial={toDraft(d)} saveLabel="Zapisz psa" onCancel={() => setEditingDog(null)} onSave={async x => { const ok = !!(await saveDog(fromDraft(owner.id, x))); if (ok) setEditingDog(null); return ok; }} />
               ) : (
                 <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <DogAvatar dog={d} size={48} />
-                    <H3>{d.name}</H3>
-                  </View>
-                  <Note>{dogSizeText(d)}{d.weight ? ` · ${d.weight} kg` : ''}{d.breed ? ` · ${d.breed}` : ''}</Note>
+                  <H2>{d.name}</H2>
+                  <Note>{[dogSizeText(d), d.weight ? `${d.weight} kg` : '', d.breed].filter(Boolean).join(', ')}</Note>
                   {d.notes ? <Note>Uwagi: {d.notes}</Note> : null}
-                  {(() => { const stays = dogStays(db, d.id); return <Note>{stays.length ? `Pobytów: ${stays.length} · ostatni: ${displayDate(stays[0].arrival).slice(0, 10)}` : 'Jeszcze nie było u nas.'}</Note>; })()}
+                  {(() => { const stays = dogStays(db, d.id); return <Note>{stays.length ? `Pobyty: ${stays.length}, ostatni ${displayDate(stays[0].arrival).slice(0, 10)}` : 'Jeszcze nie było u nas.'}</Note>; })()}
                   <Row>
-                    <Button title="Edytuj" kind="outline" onPress={() => (isDogIncomplete(d) ? router.push(`/uzupelnij/${owner.id}`) : setEditingDog(d.id))} style={{ flex: 1 }} />
-                    <Button title="Usuń" kind="outline" onPress={() => removeDog(d)} style={{ flex: 1 }} />
+                    <Button title="Zmień" label={`Zmień dane psa ${d.name}`} kind="secondary" onPress={() => (isDogIncomplete(d) ? router.push(`/uzupelnij/${owner.id}`) : setEditingDog(d.id))} style={{ flex: 1 }} />
+                    <Button title="Usuń" kind="quiet" onPress={() => removeDog(d)} style={{ flex: 1 }} />
                   </Row>
                 </>
               )}
             </Panel>
           ))}
-          <Panel>
-            <H3>Dodaj psa</H3>
-            <DogForm key={dogs.length} initial={emptyDog(nextDogColor(db.dogs, owner.id))} saveLabel="+ Dodaj psa" onSave={async x => !!(await saveDog(fromDraft(owner.id, x)))} />
-          </Panel>
+          {adding || !dogs.length ? (
+            <Panel>
+              <H3>Nowy pies</H3>
+              <DogForm key={dogs.length} initial={emptyDog(nextDogColor(db.dogs, owner.id))} saveLabel="Zapisz psa" onCancel={dogs.length ? () => setAdding(false) : undefined} onSave={async x => { const ok = !!(await saveDog(fromDraft(owner.id, x))); if (ok) setAdding(false); return ok; }} />
+            </Panel>
+          ) : <Button title="Dodaj psa" icon="plus" kind="secondary" onPress={() => setAdding(true)} />}
 
-          <H2>Historia pobytów ({history.length})</H2>
+          <H2>Pobyty: {history.length}</H2>
           {history.map(b => (
-            <Tile key={b.id} leading={<KennelBadge n={b.kennel} />} label={`${dogNames(db, b)} · boks ${b.kennel}`} sub={`${displayDate(b.arrival)} – ${displayDate(b.departure)} · ${statusLabel[b.status]}`} onPress={() => router.push(`/pobyt/${b.id}`)} />
+            <Tile key={b.id} leading={<KennelBadge n={b.kennel} />} label={dogNames(db, b)} sub={`${displayDate(b.arrival).slice(0, 10)} – ${displayDate(b.departure).slice(0, 10)}, ${statusLabel[b.status].toLowerCase()}`} onPress={() => router.push(`/pobyt/${b.id}`)} />
           ))}
           {!history.length ? <Note>Brak pobytów.</Note> : null}
-          <Button title="Usuń klienta" kind="danger" onPress={remove} />
+          <Button title="Usuń klienta" kind="quiet" onPress={remove} />
         </>
       ) : null}
     </Screen>

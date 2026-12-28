@@ -12,6 +12,8 @@ const head = `
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Psotelgracja" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="preload" href="${base}/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="${base}/fonts/figtree-latin-ext.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="robots" content="noindex" />`;
 
 html = html.replace(/<html[^>]*>/, '<html lang="pl">');

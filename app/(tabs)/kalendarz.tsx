@@ -1,109 +1,82 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { View } from 'react-native';
+import { Redirect, router } from 'expo-router';
 import { useStore } from '../../src/store';
-import { bookingsOnDay, dogNames, kennelNumbers, kennelSchedule } from '../../src/lib/booking';
-import { displayDate, displayDay, displayDayBrief, displayShort, localDateKey, plusDays, today, weekdayShort, weekStart } from '../../src/lib/dates';
-import { statusLabel } from '../../src/lib/types';
-import { Button, DateField, DogAvatars, H3, KennelBadge, Note, Panel, Row, Screen, Tile } from '../../src/ui/components';
-import { bookingNeedsData } from '../../src/lib/incomplete';
-import { dogColor, kennelColor } from '../../src/lib/colors';
-import { colors } from '../../src/ui/theme';
+import { dogNamesAnd } from '../../src/lib/booking';
+import { freeOnDay, staysOnDay } from '../../src/lib/calendar';
+import { displayDay, displayDayBrief, fromKey, localDateKey, localTime, plusDays, weekStart } from '../../src/lib/dates';
+import { monthLabel, monthOf, plusMonths } from '../../src/lib/history';
+import { capitalize } from '../../src/lib/search';
+import { KennelGrid, MonthDots } from '../../src/screens/calendarParts';
+import { ArrowButton, BackButton, Button, H1, H2, KennelBadge, Note, Switcher, Tap, Text } from '../../src/ui/components';
+import { Dock } from '../../src/ui/Dock';
+import { useToday, useWide } from '../../src/ui/hooks';
+import { cardShadow, colors, weight } from '../../src/ui/theme';
+import { ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function Calendar() {
+const short = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+const dayShort = (k: string) => `${fromKey(k).getDate()} ${short[fromKey(k).getMonth()]}`;
+
+export default function PhoneCalendar() {
   const { db } = useStore();
-  const [mode, setMode] = useState<'day' | 'week'>('week');
-  const [day, setDay] = useState(today());
-  const step = mode === 'day' ? 1 : 7;
-  const newAt = (kennel: number, date: string) => router.push(`/pobyt/nowy?kennel=${kennel}&date=${date}`);
+  const insets = useSafeAreaInsets();
+  const t = useToday();
+  const [view, setView] = useState<'week' | 'month'>('week');
+  const [day, setDay] = useState(t);
+  const week = weekStart(day);
+  const days = Array.from({ length: 7 }, (_, i) => plusDays(week, i));
+  const month = monthOf(day);
+  if (useWide()) return <Redirect href="/" />;
 
-  const week = Array.from({ length: 7 }, (_, i) => plusDays(weekStart(day), i));
-  const isNow = mode === 'day' ? day === today() : week.includes(today());
+  const move = (n: number) => {
+    if (view === 'week') return setDay(plusDays(day, n * 7));
+    const m = plusMonths(month, n);
+    setDay(m === monthOf(t) ? t : `${m}-01`);
+  };
+  const add = (date: string, kennel?: number) => router.push(`/pobyt/nowy?date=${date}${kennel ? `&kennel=${kennel}` : ''}`);
+  const stays = staysOnDay(db, day);
 
   return (
-    <Screen home title="Kalendarz pobytów">
-      <Row>
-        <Tile label="Tydzień" active={mode === 'week'} onPress={() => setMode('week')} style={{ flex: 1 }} />
-        <Tile label="Jeden dzień" active={mode === 'day'} onPress={() => setMode('day')} style={{ flex: 1 }} />
-      </Row>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Button title="‹" label={mode === 'day' ? 'Poprzedni dzień' : 'Poprzedni tydzień'} kind="outline" onPress={() => setDay(plusDays(day, -step))} style={{ width: 64 }} />
-        <Text style={{ flex: 1, textAlign: 'center', fontSize: 21, lineHeight: 28, fontWeight: '900', color: colors.ink }}>
-          {mode === 'day' ? displayDayBrief(day) : `${displayShort(week[0])} – ${displayShort(week[6])}`}
-        </Text>
-        <Button title="›" label={mode === 'day' ? 'Następny dzień' : 'Następny tydzień'} kind="outline" onPress={() => setDay(plusDays(day, step))} style={{ width: 64 }} />
-      </View>
-      {!isNow ? <Button title="Pokaż dzisiaj" kind="outline" onPress={() => setDay(today())} /> : null}
-      {mode === 'day' ? renderDay(day, newAt) : renderWeek(week, newAt, d => { setDay(d); setMode('day'); })}
-      <DateField label="Przejdź do innego dnia" value={day} onChange={v => v && setDay(v)} />
-    </Screen>
-  );
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ height: insets.top, backgroundColor: colors.green }} />
+      <ScrollView contentContainerStyle={{ padding: 12, paddingTop: 16, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 4 }}>
+          <BackButton />
+          <Switcher label="Widok kalendarza" value={view} onChange={setView} options={[{ id: 'week', name: 'Tydzień' }, { id: 'month', name: 'Miesiąc' }]} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 }}>
+          <View style={{ flex: 1 }}><H1>{view === 'week' ? `${dayShort(days[0])} – ${dayShort(days[6])}` : capitalize(monthLabel(month))}</H1></View>
+          <ArrowButton dir="back" label={view === 'week' ? 'Poprzedni tydzień' : 'Poprzedni miesiąc'} onPress={() => move(-1)} />
+          <ArrowButton dir="forward" label={view === 'week' ? 'Następny tydzień' : 'Następny miesiąc'} onPress={() => move(1)} />
+        </View>
 
-  function renderDay(day: string, onNew: (k: number, d: string) => void) {
-    const list = bookingsOnDay(db, day);
-    return (
-      <>
-        <Note>Zajęte: {new Set(list.map(b => b.kennel)).size} z {db.settings.kennelCount}</Note>
-        {kennelNumbers(db).map(k => {
-          const bs = list.filter(b => b.kennel === k);
-          return (
-            <Panel key={k} style={{ backgroundColor: kennelColor(k).light, padding: 12, gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <KennelBadge n={k} />
-                <H3>Boks {k} · {bs.length ? 'zajęty' : 'wolny'}</H3>
-              </View>
-              {bs.map(b => (
-                <Tile key={b.id} leading={<DogAvatars dogs={db.dogs.filter(d => b.dogIds.includes(d.id))} />} label={dogNames(db, b)} sub={`${displayDate(b.arrival)} – ${displayDate(b.departure)} · ${statusLabel[b.status]}`} onPress={() => router.push(`/pobyt/${b.id}`)} />
-              ))}
-              {!bs.length ? <Button title="+ Zarezerwuj ten boks" kind="outline" onPress={() => onNew(k, day)} /> : null}
-            </Panel>
-          );
-        })}
-      </>
-    );
-  }
-
-  function renderWeek(days: string[], onNew: (k: number, d: string) => void, onPickDay: (d: string) => void) {
-    const t = today();
-    return (
-      <>
-        <Panel style={{ padding: 8, gap: 6 }}>
-          <View style={{ flexDirection: 'row' }}>
-            <View style={{ width: 40 }} />
-            {days.map(d => (
-              <Pressable key={d} onPress={() => onPickDay(d)} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: d === t ? colors.green : undefined }} accessibilityRole="button" accessibilityLabel={`Pokaż dzień ${displayDay(d)}`}>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: d === t ? colors.white : colors.ink }}>{weekdayShort(d)}</Text>
-                <Text style={{ fontSize: 18, fontWeight: '600', color: d === t ? colors.white : colors.muted }}>{Number(d.slice(8))}</Text>
-              </Pressable>
-            ))}
+        {view === 'week' ? (
+          <View style={{ paddingVertical: 12, paddingLeft: 8, paddingRight: 10, borderRadius: 22, backgroundColor: colors.white, boxShadow: cardShadow }}>
+            <KennelGrid compact days={days} today={t} onStay={id => router.push(`/pobyt/${id}`)} onCell={(k, d) => add(d, k)} />
           </View>
-          {kennelNumbers(db).map(k => (
-            <View key={k} style={{ flexDirection: 'row' }}>
-              <View style={{ width: 40, justifyContent: 'center' }}><KennelBadge n={k} size={34} /></View>
-              {/* szerokość w % siódmej części tygodnia, żeby paski trafiały równo w kolumny dni */}
-              <View style={{ flex: 1, flexDirection: 'row' }}>
-              {kennelSchedule(db, k, days).map(({ from, days: n, booking: b }) => {
-                const firstDog = b ? db.dogs.find(d => d.id === b.dogIds[0]) : undefined;
-                const name = b ? `${bookingNeedsData(db, b) ? '! ' : ''}${dogNames(db, b)}` : '';
-                return (
-                  <View key={from} style={{ width: `${(n / 7) * 100}%`, paddingHorizontal: 1.5 }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={b ? `Boks ${k}: ${name}, do ${displayDay(localDateKey(b.departure))}` : `Boks ${k}, ${displayDay(from)}: wolny`}
-                      onPress={() => (b ? router.push(`/pobyt/${b.id}`) : onNew(k, from))}
-                      style={{ minHeight: 50, borderRadius: 10, justifyContent: 'center', paddingHorizontal: b ? 5 : 0, backgroundColor: b ? (firstDog ? dogColor(firstDog).hex : kennelColor(k).strong) : kennelColor(k).light }}
-                    >
-                      <Text numberOfLines={1} style={{ fontSize: n > 1 ? 19 : 16, fontWeight: '800', textAlign: 'center', color: colors.white }}>{name}</Text>
-                    </Pressable>
-                  </View>
-                );
-              })}
+        ) : (
+          <>
+            <MonthDots month={month} today={t} value={day} onChange={setDay} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingTop: 4 }}>
+              <View style={{ flex: 1 }}>
+                <H2>{capitalize(displayDayBrief(day))}</H2>
+                <Note>wolne {freeOnDay(db, day)} z {db.settings.kennelCount}</Note>
               </View>
+              <Button size="small" icon="plus" title="Dodaj" label={`Dodaj pobyt od ${displayDay(day)}`} onPress={() => add(day)} />
             </View>
-          ))}
-        </Panel>
-        <Note>Dotknij imienia, żeby zobaczyć pobyt. Dotknij pustego pola, żeby dodać nowy. Znak „!” oznacza, że brakuje danych psa.</Note>
-      </>
-    );
-  }
+            {stays.map(b => (
+              <Tap key={b.id} onPress={() => router.push(`/pobyt/${b.id}`)} label={`${dogNamesAnd(db, b)}, boks ${b.kennel}`} bg={colors.white} hover={colors.soft} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, paddingRight: 14, borderRadius: 16, boxShadow: cardShadow }}>
+                <KennelBadge n={b.kennel} size={42} />
+                <Text style={{ flex: 1, fontSize: 20, fontWeight: weight.bold, color: colors.ink }}>{dogNamesAnd(db, b)}</Text>
+                <Text style={{ fontSize: 18, color: colors.muted }}>{localDateKey(b.arrival) === day ? `przyjazd ${localTime(b.arrival)}` : localDateKey(b.departure) === day ? `odjazd ${localTime(b.departure)}` : 'cały dzień'}</Text>
+              </Tap>
+            ))}
+            {!stays.length ? <Note style={{ paddingHorizontal: 4 }}>Tego dnia nie ma żadnego psa.</Note> : null}
+          </>
+        )}
+      </ScrollView>
+      <Dock active="kalendarz" />
+    </View>
+  );
 }
