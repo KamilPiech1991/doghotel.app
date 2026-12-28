@@ -1,4 +1,4 @@
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -11,6 +11,7 @@ import { Booking } from '../lib/types';
 import { Bell } from '../ui/Bell';
 import { Dock } from '../ui/Dock';
 import { Icon, IconName } from '../ui/Icon';
+import { LogoTile } from '../ui/Logo';
 import { KennelBadge, Note, Tap, Text } from '../ui/components';
 import { useToday } from '../ui/hooks';
 import { cardShadow, colors, weight } from '../ui/theme';
@@ -33,6 +34,7 @@ const tileRow = { flexGrow: 1, flexDirection: 'row', gap: 12 } as const;
 export function PhoneStart() {
   const { db } = useStore();
   const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 380;
   const t = useToday();
   const arrivals = arrivalsOn(db, t);
   const departures = departuresOn(db, t);
@@ -55,12 +57,9 @@ export function PhoneStart() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 18 }}>
         <View style={{ backgroundColor: colors.green, paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: 74, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, flexDirection: 'row', justifyContent: 'space-between', gap: 14 }}>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <Icon name="paw" size={24} color={colors.amber} />
-              <Text style={{ fontSize: 19, lineHeight: 24, color: colors.white }}>Psotelgracja</Text>
-            </View>
-            <Text accessibilityRole="header" style={{ fontSize: 25, lineHeight: 29, fontWeight: weight.bold, letterSpacing: -0.5, color: colors.white }}>{`${weekday},\n${date}`}</Text>
+          <LogoTile size={narrow ? 68 : 80} />
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Text accessibilityRole="header" style={{ fontSize: narrow ? 21 : 24, lineHeight: narrow ? 26 : 29, fontWeight: weight.bold, letterSpacing: -0.5, color: colors.white }}>{`${weekday},\n${date}`}</Text>
           </View>
           <Bell size={68} onGreen />
         </View>

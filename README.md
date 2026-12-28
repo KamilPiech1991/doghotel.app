@@ -133,6 +133,5 @@ na GitHub Pages. Jednorazowo trzeba włączyć: **Settings → Pages → Build a
 
 ## Kolejne etapy
 
-1. Logo hotelu w aplikacji.
-2. Okresy specjalne w cenniku (święta) w ustawieniach, przypomnienia SMS, raport na telefonie.
-3. Aplikacja na Androida/iPhone'a z tego samego kodu (EAS Build).
+1. Okresy specjalne w cenniku (święta) w ustawieniach, przypomnienia SMS, raport na telefonie.
+2. Aplikacja na Androida/iPhone'a z tego samego kodu (EAS Build).
