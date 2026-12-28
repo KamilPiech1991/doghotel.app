@@ -18,10 +18,11 @@ describe('mapowanie wierszy bazy', () => {
     expect(b.arrival).toBe('2026-12-10T09:00:00.000Z');
   });
 
-  it('autora pobytu tylko czyta – zapisuje go baza', () => {
-    const b = bookingFromRow({ ...bookingToRow(db.bookings[0]), created_by: 'anna@hotel.pl' });
-    expect(b.createdBy).toBe('anna@hotel.pl');
+  it('autora i chwilę odbioru tylko czyta – zapisuje je baza', () => {
+    const b = bookingFromRow({ ...bookingToRow(db.bookings[0]), created_by: 'anna@hotel.pl', picked_up_at: '2026-12-28 18:00:00+01' });
+    expect([b.createdBy, b.pickedUpAt]).toEqual(['anna@hotel.pl', '2026-12-28T17:00:00.000Z']);
     expect(bookingToRow(b)).not.toHaveProperty('created_by');
+    expect(bookingToRow(b)).not.toHaveProperty('picked_up_at');
   });
 
   it('ustawienia', () => {

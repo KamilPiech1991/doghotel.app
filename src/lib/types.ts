@@ -38,6 +38,8 @@ export type Booking = {
   createdAt: string;
   /** E-mail konta, które dodało pobyt – wpisuje go baza (supabase/autor-i-zdjecia.sql). */
   createdBy?: string;
+  /** Chwila potwierdzenia odbioru (ISO 8601, UTC). Od niej boks jest wolny. W bazie wpisuje ją serwer. */
+  pickedUpAt?: string;
 };
 
 export type Rates = Record<Size, number>;

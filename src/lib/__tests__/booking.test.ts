@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalsOn, bookingsOnDay, conflicts, freeKennels, isKennelFree, occupiedKennelsAt, validateBooking, kennelSchedule } from '../booking';
+import { arrivalsOn, bookingsOnDay, busyKennelsOn, conflicts, endOf, freeHour, freeKennels, isKennelFree, occupiedKennelsAt, validateBooking, kennelSchedule } from '../booking';
+import { kennelBars } from '../calendar';
 import { emptyDb } from '../data';
 import { parseLocal } from '../dates';
 import { Booking, DB } from '../types';
@@ -43,6 +44,35 @@ describe('czas na sprzątanie (bufor)', () => {
   it('edytowany pobyt nie koliduje sam ze sobą', () => {
     const db = withBooking({});
     expect(isKennelFree(db, 1, at('2026-12-10', '10:00'), at('2026-12-13', '14:00'), 'b1')).toBe(true);
+  });
+});
+
+describe('potwierdzony odbiór', () => {
+  const day = '2026-12-12';
+  const next = [at(day, '20:00'), at('2026-12-14', '10:00')] as const;
+
+  it('po planowanym odbiorze o 18:00 boks przyjmie psa na 20:00', () => {
+    const db = withBooking({ departure: at(day, '18:00') });
+    expect(isKennelFree(db, 1, ...next)).toBe(true);
+    // formularz otwarty z kalendarza sam podpowiada pierwszą wolną godzinę (po sprzątaniu)
+    expect([freeHour(db, 1, day, '10:00'), freeHour(db, 2, day, '10:00'), freeHour(db, 1, '2026-12-11', '10:00')]).toEqual(['19:00', '10:00', '10:00']);
+  });
+
+  it('od kliknięcia boks jest wolny, także gdy pies wyjechał wcześniej niż planowano', () => {
+    const stay = { status: 'checked_in' as const, departure: at('2026-12-13', '18:00') };
+    expect(isKennelFree(withBooking(stay), 1, ...next)).toBe(false);
+    expect(busyKennelsOn(withBooking(stay), day).has(1)).toBe(true);
+    const out = withBooking({ ...stay, status: 'checked_out', pickedUpAt: at(day, '18:05') });
+    // bez czekania na sprzątanie i mimo że formularz ma tylko pełne pół godziny
+    expect(isKennelFree(out, 1, at(day, '18:00'), next[1])).toBe(true);
+    expect([day, '2026-12-13', '2026-12-11'].map(d => busyKennelsOn(out, d).has(1))).toEqual([false, false, true]);
+    expect(bookingsOnDay(out, '2026-12-13')).toHaveLength(0);
+    expect(kennelBars(out, 1, [day, '2026-12-13']).map(b => [b.from, b.to])).toEqual([[0, 1]]);
+  });
+
+  it('spóźnione potwierdzenie nie wydłuża pobytu', () => {
+    const late = withBooking({ status: 'checked_out', pickedUpAt: at('2026-12-15', '09:00') });
+    expect(endOf(late.bookings[0])).toBe(late.bookings[0].departure);
   });
 });
 

@@ -74,7 +74,7 @@ export function useSaveStay() {
       status: old?.status ?? 'reserved',
       total,
       deposit: samePrice && total === old.total ? old.deposit : total === null ? 0 : depositFor(total, db.settings.depositPercent),
-      paid: old?.paid ?? 0, notes: s.notes?.trim() || undefined, createdAt: old?.createdAt ?? new Date().toISOString(), createdBy: old?.createdBy,
+      paid: old?.paid ?? 0, notes: s.notes?.trim() || undefined, createdAt: old?.createdAt ?? new Date().toISOString(), createdBy: old?.createdBy, pickedUpAt: old?.pickedUpAt,
     };
     setSaving(true);
     let ok = newOwner ? !!(await saveOwner(newOwner)) : true;
