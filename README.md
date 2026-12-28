@@ -73,9 +73,10 @@ strzałka „Wróć” w lewym górnym rogu każdego widoku poza startowym.
 **Telefon**
 - **Start:** dzwonek z liczbą dzisiejszych przyjazdów i odjazdów, zajętość boksów, lista na dziś i cztery duże kafelki.
   Na dole, pod kciukiem: Start, „Dodaj głosem”, Kalendarz.
+- **Poproś o opinię:** kod QR do pokazania klientowi, otwiera stronę wystawiania opinii w Google (`src/ui/ReviewQr.tsx`).
 - **Dodaj głosem:** „Luna od piątku do niedzieli”. Zrozumiany pobyt zapisuje się od razu i można go cofnąć jednym przyciskiem;
   przy niejasności aplikacja pyta. Działa w Chrome (Android) i Safari (iPhone). Rozumienie zdania: `src/lib/voice.ts`.
-- **Kalendarz:** tydzień (boks × dzień) albo miesiąc. **Klienci i psy**, **Dawne pobyty**, **Ustawienia**.
+- **Kalendarz:** tydzień (boks × dzień) albo miesiąc. **Klienci i psy** (stąd też **Dawne pobyty**), **Ustawienia**.
 
 **Komputer** (bez dodawania głosem)
 - **Kalendarz:** 2 tygodnie albo miesiąc, panel boczny z pobytem i nowym pobytem; kliknięcie pustego pola wybiera boks i dzień.
@@ -111,6 +112,7 @@ Struktura:
 ```
 app/                 ekrany (expo-router, każdy plik = adres URL)
   (tabs)/            Start (na komputerze kalendarz), Kalendarz, Klienci, Dawne pobyty, Ustawienia
+  opinia             kod QR do opinii w Google
   baza, raport       widoki tylko na komputer
   pobyt/             nowy pobyt, szczegóły, edycja
   klient/            nowy klient, karta klienta

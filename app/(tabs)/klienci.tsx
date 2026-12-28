@@ -26,6 +26,7 @@ export default function Clients() {
       <View style={{ flex: 1 }}>
         <Screen title="Klienci i psy" right={<Button size="small" icon="plus" title="Dodaj klienta" onPress={() => router.push('/klient/nowy')} />}>
           <Field label="Szukaj: pies, klient lub telefon" value={search} onChange={setSearch} />
+          <Button kind="secondary" icon="history" title="Dawne pobyty" onPress={() => router.push('/historia')} />
           {list.map(({ o, dogs }) => (
             <View key={o.id} style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: todo.has(o.id) ? colors.amberSoft : colors.white, boxShadow: todo.has(o.id) ? undefined : cardShadow }}>
               <Tap onPress={() => router.push(`/klient/${o.id}`)} label={`${o.name}, psy: ${dogs.map(d => d.name).join(', ') || 'brak'}`} style={{ flex: 1, minWidth: 0, borderRadius: 20, paddingVertical: 14, paddingLeft: 18, paddingRight: 8, justifyContent: 'center' }}>
