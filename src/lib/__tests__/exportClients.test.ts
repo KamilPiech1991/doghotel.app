@@ -46,7 +46,7 @@ describe('eksport klientów do Excela', () => {
     expect(shared + sheet1).toContain('Wiśniewska');
   });
 
-  it('nazwa pliku', () => expect(exportFileName('2026-11-16')).toBe('psotelgracja-klienci-2026-11-16.xlsx'));
+  it('nazwa pliku', () => expect(exportFileName('2026-11-16')).toBe('psotelgracja-baza-2026-11-16.xlsx'));
 });
 
 describe('godziny do wyboru', () => {

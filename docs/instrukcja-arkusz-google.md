@@ -45,7 +45,7 @@ Czas: ok. 10–15 minut, jednorazowo. Potrzebny jest **komputer** (w aplikacji A
 |---|---|
 | **Klienci** | telefon, psy, liczba pobytów, suma, wpłaty, ile zostało do zapłaty |
 | **Psy** | właściciel, wielkość, waga, rasa, uwagi, ostatni pobyt |
-| **Pobyty** | przyjazd, odbiór, boks, status, cena i wpłaty; najnowsze na górze, także anulowane |
+| **Pobyty** | przyjazd, odbiór, boks, status, cena i wpłaty, karmienie, leki i informacje od właściciela; najnowsze na górze, także anulowane |
 | **Informacje** | kiedy ostatnio odświeżono i link do kopii dziennych |
 
 Menu **Psotelgracja → Odśwież teraz** pobiera dane od razu, bez czekania na pełną godzinę.
@@ -54,7 +54,7 @@ Menu **Psotelgracja → Odśwież teraz** pobiera dane od razu, bez czekania na 
 
 W folderze **2027 → Kopie zapasowe** codziennie przybywa plik, np. `psotelgracja-kopia-2027-01-15.json`.
 Zostaje 60 najnowszych, starsze trafiają do kosza. Żeby wrócić do kopii: pobierz plik i w aplikacji wybierz
-**Ustawienia → Przywróć kopię**. Uwaga: przywrócenie zastępuje wszystkie obecne dane.
+**Ustawienia → Przywróć z pliku**. Uwaga: przywrócenie zastępuje wszystkie obecne dane.
 
 ## Gdy coś nie działa
 

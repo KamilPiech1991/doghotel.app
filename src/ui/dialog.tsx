@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Modal, Text, View } from 'react-native';
+import { Modal, View } from 'react-native';
 import { Button } from './components';
-import { colors } from './theme';
+import { Text } from './Text';
+import { colors, popShadow, weight } from './theme';
 
 // Własne okna zamiast systemowych: duży tekst i przyciski, które mówią, co się stanie
 // („Zapisz”, „Usuń”), zamiast drobnego „OK / Anuluj” przeglądarki.
@@ -41,13 +42,13 @@ export function DialogHost() {
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={() => close(false)}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(12,28,20,0.6)', justifyContent: 'center', padding: 18 }}>
-        <View accessibilityRole="alert" style={{ backgroundColor: colors.white, borderRadius: 24, padding: 22, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-          <Text accessibilityRole="header" style={{ fontSize: 26, lineHeight: 33, fontWeight: '900', color: colors.ink }}>{d.title}</Text>
-          {d.message ? <Text style={{ fontSize: 20, lineHeight: 29, color: colors.ink }}>{d.message}</Text> : null}
+      <View style={{ flex: 1, backgroundColor: 'rgba(12,28,20,0.5)', justifyContent: 'center', padding: 18 }}>
+        <View accessibilityRole="alert" style={{ backgroundColor: colors.white, borderRadius: 24, padding: 22, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center', boxShadow: popShadow }}>
+          <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 30, fontWeight: weight.bold, color: colors.ink }}>{d.title}</Text>
+          {d.message ? <Text style={{ fontSize: 19, lineHeight: 28, color: colors.ink }}>{d.message}</Text> : null}
           <View style={{ gap: 12, marginTop: 6 }}>
             <Button title={d.okLabel} kind={d.destructive ? 'danger' : 'primary'} onPress={() => close(true)} />
-            {d.cancelLabel ? <Button title={d.cancelLabel} kind="outline" onPress={() => close(false)} /> : null}
+            {d.cancelLabel ? <Button title={d.cancelLabel} kind="secondary" onPress={() => close(false)} /> : null}
           </View>
         </View>
       </View>

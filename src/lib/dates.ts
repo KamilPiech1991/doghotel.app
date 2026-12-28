@@ -75,6 +75,33 @@ export const displayDay = (key: string) => {
 export const displayDayBrief = (key: string, now = today()) =>
   key.slice(0, 4) === now.slice(0, 4) ? displayDay(key).replace(/ \d{4}$/, '') : displayDay(key);
 
+const weekdaysMid = ['nd', 'pn', 'wt', 'śr', 'czw', 'pt', 'sb'];
+/** np. „śr, 6 stycznia” (z rokiem tylko, gdy to nie bieżący ani następny rok) */
+export const displayMid = (key: string, now = today()) => {
+  const d = fromKey(key);
+  const far = Math.abs(d.getFullYear() - Number(now.slice(0, 4))) > 1;
+  return `${weekdaysMid[d.getDay()]}, ${d.getDate()}\u00a0${months[d.getMonth()]}${far ? ` ${d.getFullYear()}` : ''}`;
+};
+/** np. „śr, 6 stycznia, 10:00” */
+export const displayMoment = (iso: string) => `${displayMid(localDateKey(iso))}, ${localTime(iso)}`;
+/** np. „6 stycznia 2027” */
+export const displayDayMonth = (key: string, year = true) => { const d = fromKey(key); return `${d.getDate()}\u00a0${months[d.getMonth()]}${year ? `\u00a0${d.getFullYear()}` : ''}`; };
+
+const weekdaysTo = ['niedzieli', 'poniedziałku', 'wtorku', 'środy', 'czwartku', 'piątku', 'soboty'];
+const weekdaysIn = ['w niedzielę', 'w poniedziałek', 'we wtorek', 'w środę', 'w czwartek', 'w piątek', 'w sobotę'];
+const daysFrom = (key: string, now: string) => Math.round((fromKey(key).getTime() - fromKey(now).getTime()) / 86_400_000);
+/** „do środy”, a gdy to dalej niż tydzień – „do 12 stycznia” */
+export const untilDay = (key: string, now = today()) => {
+  const n = daysFrom(key, now);
+  return `do ${n >= 0 && n < 7 ? (n === 0 ? 'dzisiaj' : n === 1 ? 'jutra' : weekdaysTo[fromKey(key).getDay()]) : displayDayMonth(key, false)}`;
+};
+/** „dzisiaj”, „jutro”, „w czwartek”, „12 stycznia” */
+export const onDay = (key: string, now = today()) => {
+  const n = daysFrom(key, now);
+  return n === 0 ? 'dzisiaj' : n === 1 ? 'jutro' : n > 1 && n < 7 ? weekdaysIn[fromKey(key).getDay()] : displayDayMonth(key, false);
+};
+export const weekdayName = (key: string) => weekdays[fromKey(key).getDay()];
+
 /** np. „16.11.2026, 10:00” */
 export const displayDate = (iso: string) => {
   const d = new Date(iso);
@@ -96,6 +123,12 @@ export const plural = (n: number, one: string, few: string, many: string) => {
 
 /** 1234.5 → „1234,50 zł” */
 export const pln = (n: number) => `${n.toFixed(2).replace('.', ',')} zł`;
+
+/** 1234 → „1 234 zł”, 120.5 → „120,50 zł” – krótszy zapis na ekranach */
+export const zl = (n: number) => {
+  const [a, b] = n.toFixed(2).split('.');
+  return `${a.replace(/\B(?=(\d{3})+$)/g, '\u00a0')}${b === '00' ? '' : `,${b}`}\u00a0zł`;
+};
 
 /** Godziny przyjazdu i odbioru do wyboru: od 08:30 do 20:30 co 30 minut. */
 export const hourOptions = Array.from({ length: 25 }, (_, i) => `${pad(8 + Math.floor((i + 1) / 2))}:${i % 2 ? '00' : '30'}`);

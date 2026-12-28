@@ -126,7 +126,7 @@ function google(reply: () => { status: number; body: unknown } | Error, typed: s
     createFile: (name: string, body: string) => { files.push({ name, body, trashed: false }); },
   };
   const ss = {
-    getId: () => 'ss', getSpreadsheetTimeZone: () => 'America/New_York', setSpreadsheetTimeZone: () => {},
+    getId: () => 'ss', getUrl: () => 'https://docs.google.com/spreadsheets/d/ss/edit', getSpreadsheetTimeZone: () => 'America/New_York', setSpreadsheetTimeZone: () => {},
     getSheetByName: (n: string) => sheets.find(s => s.name === n) ?? null, getNumSheets: () => sheets.length,
     insertSheet: (n: string) => { const s = new FakeSheet(n); sheets.push(s); return s; },
     deleteSheet: (s: FakeSheet) => { sheets.splice(sheets.indexOf(s), 1); },
@@ -161,6 +161,20 @@ function google(reply: () => { status: number; body: unknown } | Error, typed: s
   return { api, sheets, sheet: (n: string) => sheets.find(s => s.name === n)!, props, triggers, alerts, files, requests, folders: () => folders };
 }
 
+describe('adres arkusza w aplikacji', () => {
+  const address = async (role: 'anon' | 'authenticated', email: string | null) => (await as<{ u: string | null }>(role, email, 'select public.sheet_url() as u'))[0].u;
+
+  it('zapisuje się przy odświeżeniu i widzi go tylko personel', async () => {
+    expect(await address('authenticated', 'anna@hotel.pl')).toBeNull();
+    await as('anon', null, 'select public.sheet_export($1, $2)', [code, 'https://zly-adres.pl/']);
+    expect(await address('authenticated', 'anna@hotel.pl')).toBeNull();
+    await as('anon', null, 'select public.sheet_export($1, $2)', [code, 'https://docs.google.com/spreadsheets/d/x/edit']);
+    expect(await address('authenticated', 'anna@hotel.pl')).toBe('https://docs.google.com/spreadsheets/d/x/edit');
+    expect(await address('authenticated', 'obcy@example.com')).toBeNull();
+    await expect(address('anon', null)).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe('skrypt arkusza', () => {
   it('pierwsze włączenie: wypełnia zakładki, ustawia odświeżanie, robi kopię na Dysku', async () => {
     const data = await exportWith(code);
@@ -170,7 +184,7 @@ describe('skrypt arkusza', () => {
     expect(g.sheets.map(s => s.name)).toEqual(['Klienci', 'Psy', 'Pobyty', 'Informacje']);
     expect(g.triggers).toEqual(['odswiezAutomatycznie']);
     expect(g.requests[0].url).toMatch(/^https:\/\/\w+\.supabase\.co\/rest\/v1\/rpc\/sheet_export$/);
-    expect(JSON.parse(g.requests[0].options.payload)).toEqual({ p_code: code });
+    expect(JSON.parse(g.requests[0].options.payload)).toMatchObject({ p_code: code, p_url: expect.stringContaining('https://') });
     expect(byId(migrate(JSON.parse(g.files[0].body)))).toEqual(byId(source));
 
     g.api.wlacz(); // drugi raz: bez podwójnego harmonogramu, folderu i pliku
@@ -182,7 +196,9 @@ describe('skrypt arkusza', () => {
     expect([g.api.WIELKOSC, g.api.STATUS]).toEqual([sizeLabel, statusLabel]);
     const tabs = g.api.zbudujTabele(await exportWith(code)) as { wiersze: unknown[][]; formaty: string[] }[];
     const norm = (v: unknown) => (v instanceof Date ? v.toLocaleDateString('pl') : String(v ?? '').trim());
-    buildClientExport(source).forEach((sheet, i) => {
+    const excelStays = buildClientExport(source)[2].data.slice(1).map(r => (r as { value: unknown }[]).map(c => norm(c.value)));
+    expect(tabs[2].wiersze.slice(1).map(r => r.slice(11).map(norm)).sort()).toEqual(excelStays.map(r => r.slice(12)).sort());
+    buildClientExport(source).slice(0, 2).forEach((sheet, i) => {
       const excel = sheet.data.map(r => (r as { value: unknown }[]).map(c => (c.value instanceof Date ? new Date(c.value.toISOString().slice(0, 10) + 'T12:00') : c.value)));
       expect(tabs[i].wiersze.map(r => r.map(norm))).toEqual(excel.map(r => r.map(norm)));
     });

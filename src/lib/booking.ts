@@ -52,12 +52,19 @@ const startsOn = (iso: string, key: string) => {
 export const arrivalsOn = (db: DB, key: string) =>
   db.bookings.filter(b => b.status === 'reserved' && startsOn(b.arrival, key)).sort((a, b) => a.arrival.localeCompare(b.arrival));
 
+/** Odjazdy dnia – także wtedy, gdy ktoś zapomniał wcześniej potwierdzić przyjazd. */
 export const departuresOn = (db: DB, key: string) =>
-  db.bookings.filter(b => b.status === 'checked_in' && startsOn(b.departure, key)).sort((a, b) => a.departure.localeCompare(b.departure));
+  db.bookings.filter(b => startsOn(b.departure, key) && (b.status === 'checked_in' || (b.status === 'reserved' && !startsOn(b.arrival, key)))).sort((a, b) => a.departure.localeCompare(b.departure));
 
 /** Liczba różnych boksów zajętych w danym momencie. */
 export const occupiedKennelsAt = (db: DB, at = Date.now()) =>
   new Set(db.bookings.filter(b => active(b) && b.status !== 'checked_out' && Date.parse(b.arrival) <= at && Date.parse(b.departure) > at).map(b => b.kennel)).size;
+
+/** Psy, które teraz są w hotelu (bez tych, które dziś wyjeżdżają – te są na liście odjazdów). */
+export const stayingNow = (db: DB, day: string, at = Date.now()) =>
+  db.bookings
+    .filter(b => !startsOn(b.departure, day) && (b.status === 'checked_in' || (b.status === 'reserved' && !startsOn(b.arrival, day) && Date.parse(b.arrival) <= at && Date.parse(b.departure) > at)))
+    .sort((a, b) => a.kennel - b.kennel);
 
 export const upcoming = (db: DB, from = Date.now(), limit = 5) =>
   db.bookings
@@ -67,6 +74,9 @@ export const upcoming = (db: DB, from = Date.now(), limit = 5) =>
 
 export const dogNames = (db: DB, b: Booking) =>
   b.dogIds.map(id => db.dogs.find(d => d.id === id)?.name ?? '(usunięty pies)').join(', ');
+
+/** „Luna i Borys” */
+export const dogNamesAnd = (db: DB, b: Booking) => dogNames(db, b).replace(/, ([^,]*)$/, ' i $1');
 
 export const ownerName = (db: DB, ownerId: string) => db.owners.find(o => o.id === ownerId)?.name ?? '(nieznany klient)';
 

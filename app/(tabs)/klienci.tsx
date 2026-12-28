@@ -1,56 +1,44 @@
 import { useState } from 'react';
-import { Platform } from 'react-native';
-import { router } from 'expo-router';
+import { View } from 'react-native';
+import { Redirect, router } from 'expo-router';
 import { useStore } from '../../src/store';
-import { dogSizeText, incompleteList } from '../../src/lib/incomplete';
-import { Button, DogAvatars, Field, Note, Screen, Tile } from '../../src/ui/components';
-import { buildClientExport, exportFileName } from '../../src/lib/exportClients';
-import { today } from '../../src/lib/dates';
-import { notify } from '../../src/ui/dialog';
+import { incompleteList } from '../../src/lib/incomplete';
+import { plain } from '../../src/lib/search';
+import { Button, CallButton, Field, Note, Screen, Tap, Text } from '../../src/ui/components';
+import { Dock } from '../../src/ui/Dock';
+import { useWide } from '../../src/ui/hooks';
+import { cardShadow, colors, weight } from '../../src/ui/theme';
 
 export default function Clients() {
   const { db } = useStore();
   const [search, setSearch] = useState('');
-  const [exporting, setExporting] = useState(false);
+  if (useWide()) return <Redirect href="/baza" />;
 
-  const exportExcel = async () => {
-    setExporting(true);
-    try {
-      const { downloadClientsXlsx } = await import('../../src/lib/backupWeb');
-      await downloadClientsXlsx(buildClientExport(db), exportFileName(today()));
-    } catch {
-      notify('Nie udało się utworzyć pliku', 'Spróbuj ponownie. Jeśli błąd się powtarza, użyj kopii zapasowej w Ustawieniach.');
-    } finally {
-      setExporting(false);
-    }
-  };
-  const q = search.trim().toLowerCase();
+  const words = plain(search).split(/\s+/).filter(Boolean);
   const todo = new Set(incompleteList(db).map(x => x.owner.id));
   const list = db.owners
-    .filter(o => `${o.name} ${o.phone} ${db.dogs.filter(d => d.ownerId === o.id).map(d => d.name).join(' ')}`.toLowerCase().includes(q))
-    .sort((a, b) => Number(todo.has(b.id)) - Number(todo.has(a.id)) || a.name.localeCompare(b.name, 'pl'));
+    .map(o => ({ o, dogs: db.dogs.filter(d => d.ownerId === o.id) }))
+    .filter(({ o, dogs }) => { const text = plain(`${o.name} ${o.phone} ${o.phone.replace(/\s/g, '')} ${dogs.map(d => d.name).join(' ')}`); return words.every(w => text.includes(w)); })
+    .sort((a, b) => Number(todo.has(b.o.id)) - Number(todo.has(a.o.id)) || a.o.name.localeCompare(b.o.name, 'pl'));
 
   return (
-    <Screen home title="Klienci i psy">
-      <Button title="＋ Nowy klient" onPress={() => router.push('/klient/nowy')} />
-      {Platform.OS === 'web' && db.owners.length ? (
-        <Button title={exporting ? 'Tworzenie pliku…' : '⬇ Eksportuj do Excela'} kind="outline" disabled={exporting} onPress={exportExcel} />
-      ) : null}
-      <Field label="Szukaj po nazwisku, telefonie lub imieniu psa" value={search} onChange={setSearch} placeholder="np. Kowalska albo Luna" />
-      {list.map(o => {
-        const dogs = db.dogs.filter(d => d.ownerId === o.id);
-        return (
-          <Tile
-            key={o.id}
-            leading={dogs.length ? <DogAvatars dogs={dogs} size={38} /> : undefined}
-            label={o.name}
-            tint={todo.has(o.id) ? '#FFE9AE' : undefined}
-            sub={`${o.phone || 'brak telefonu'} · ${dogs.length ? dogs.map(d => `${d.name} (${dogSizeText(d)})`).join(', ') : 'brak psów'}`}
-            onPress={() => router.push(`/klient/${o.id}`)}
-          />
-        );
-      })}
-      {!list.length ? <Note>{db.owners.length ? 'Nikogo nie znaleziono.' : 'Nie ma jeszcze klientów.'}</Note> : null}
-    </Screen>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1 }}>
+        <Screen title="Klienci i psy" right={<Button size="small" icon="plus" title="Dodaj klienta" onPress={() => router.push('/klient/nowy')} />}>
+          <Field label="Szukaj: pies, klient lub telefon" value={search} onChange={setSearch} />
+          {list.map(({ o, dogs }) => (
+            <View key={o.id} style={{ flexDirection: 'row', borderRadius: 20, backgroundColor: todo.has(o.id) ? colors.amberSoft : colors.white, boxShadow: todo.has(o.id) ? undefined : cardShadow }}>
+              <Tap onPress={() => router.push(`/klient/${o.id}`)} label={`${o.name}, psy: ${dogs.map(d => d.name).join(', ') || 'brak'}`} style={{ flex: 1, minWidth: 0, borderRadius: 20, paddingVertical: 14, paddingLeft: 18, paddingRight: 8, justifyContent: 'center' }}>
+                <Text style={{ fontSize: 21, lineHeight: 27, fontWeight: weight.bold, color: colors.ink }}>{dogs.map(d => d.name).join(', ') || 'Bez psa'}</Text>
+                <Text style={{ fontSize: 18, lineHeight: 25, color: todo.has(o.id) ? colors.ink : colors.muted }}>{todo.has(o.id) ? 'dane do uzupełnienia' : o.name}</Text>
+              </Tap>
+              {o.phone ? <CallButton phone={o.phone} name={o.name} title="" style={{ width: 66, minHeight: 66, borderRadius: 18, margin: 8, alignSelf: 'center', paddingHorizontal: 0 }} /> : null}
+            </View>
+          ))}
+          {!list.length ? <Note>{db.owners.length ? 'Nikogo nie znaleziono.' : 'Nie ma jeszcze klientów.'}</Note> : null}
+        </Screen>
+      </View>
+      <Dock />
+    </View>
   );
 }
