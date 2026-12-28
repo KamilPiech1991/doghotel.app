@@ -1,4 +1,4 @@
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store';
@@ -34,7 +34,6 @@ const tileRow = { flexGrow: 1, flexDirection: 'row', gap: 12 } as const;
 export function PhoneStart() {
   const { db } = useStore();
   const insets = useSafeAreaInsets();
-  const narrow = useWindowDimensions().width < 380;
   const t = useToday();
   const arrivals = arrivalsOn(db, t);
   const departures = departuresOn(db, t);
@@ -57,9 +56,9 @@ export function PhoneStart() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 18 }}>
         <View style={{ backgroundColor: colors.green, paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: 74, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, flexDirection: 'row', justifyContent: 'space-between', gap: 14 }}>
-          <LogoTile size={narrow ? 68 : 80} />
+          <View style={{ justifyContent: 'center' }}><LogoTile size={40} /></View>
           <View style={{ flex: 1, justifyContent: 'center' }}>
-            <Text accessibilityRole="header" style={{ fontSize: narrow ? 21 : 24, lineHeight: narrow ? 26 : 29, fontWeight: weight.bold, letterSpacing: -0.5, color: colors.white }}>{`${weekday},\n${date}`}</Text>
+            <Text accessibilityRole="header" style={{ fontSize: 24, lineHeight: 29, fontWeight: weight.bold, letterSpacing: -0.5, color: colors.white }}>{`${weekday},\n${date}`}</Text>
           </View>
           <Bell size={68} onGreen />
         </View>

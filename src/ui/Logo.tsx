@@ -12,7 +12,7 @@ export function Logo({ height }: { height: number }) {
 /** Logo na białym, zaokrąglonym kafelku. */
 export function LogoTile({ size }: { size: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.27), overflow: 'hidden', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
       <Logo height={Math.round(size * 0.86)} />
     </View>
   );

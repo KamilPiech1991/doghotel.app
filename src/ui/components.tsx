@@ -71,7 +71,7 @@ export function Screen({ children, title, subtitle, back = true, onBack, right, 
       {/* pasek stanu telefonu (biały zegar i bateria) zawsze na zielonym */}
       <View style={{ height: insets.top, backgroundColor: colors.green }} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[wide ? st.bodyWide : st.body, plain && wide && { width: 520, maxWidth: '100%', alignSelf: 'center', paddingTop: logo ? 48 : 96 }]}>
-        {logo ? <View style={{ alignItems: 'center' }}><LogoTile size={wide ? 190 : 160} /></View> : null}
+        {logo ? <View style={{ alignItems: 'center' }}><LogoTile size={wide ? 95 : 80} /></View> : null}
         {wide ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, zIndex: 5 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, flex: 1, minWidth: 0 }}>{back && !plain ? <BackButton onPress={onBack} /> : null}{heading}</View>

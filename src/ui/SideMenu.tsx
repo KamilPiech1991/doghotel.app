@@ -17,7 +17,7 @@ export function SideMenu() {
   const path = usePathname();
   return (
     <View role="navigation" accessibilityLabel="Menu" style={{ width: 236, paddingVertical: 28, paddingHorizontal: 14, gap: 26, backgroundColor: colors.white, boxShadow: cardShadow, zIndex: 2 }}>
-      <View style={{ alignItems: 'center' }}><Logo height={140} /></View>
+      <View style={{ alignItems: 'center' }}><Logo height={70} /></View>
       <View style={{ gap: 6 }}>
         {items.map(i => {
           const on = path === i.path || i.also.some(p => path.startsWith(p));
