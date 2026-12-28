@@ -21,6 +21,16 @@ describe('rezerwacja głosowa – psy', () => {
     expect(nameMatches('do', 'Dora')).toBe(false);
   });
 
+  it('wyraźnie powiedziane imię wygrywa z podobnym', () => {
+    const d = db();
+    d.dogs.push({ id: 'd9', ownerId: 'o2', name: 'Lena', size: 'medium' });
+    expect(names(p('Luna od jutra do niedzieli', d))).toEqual(['Luna']);
+    expect(names(p('Lunę od jutra do niedzieli', d))).toEqual(['Luna']);
+    expect(names(p('Lena od jutra do niedzieli', d))).toEqual(['Lena']);
+    // przesłyszenie nadal znajduje psa
+    expect(names(p('Borus od jutra do niedzieli'))).toEqual(['Borys']);
+  });
+
   it('kilka psów jednego właściciela', () => {
     const r = p('Lunę i Borysa od jutra na 3 dni');
     expect(names(r).sort()).toEqual(['Borys', 'Luna']);

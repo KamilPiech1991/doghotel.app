@@ -147,7 +147,7 @@ export default function VoiceBooking() {
             ]} />
             {draft.notes.filter(n => n.startsWith('Boks')).map(n => <Note key={n}>{n}</Note>)}
             {problems.map(m => <Warning key={m}>{m}</Warning>)}
-            {!isNew && draft.dogs.length > 2 ? price?.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
+            {!isNew && draft.dogs.length && !problems.length && !price?.pending ? price?.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
           </Panel>
         )}
         {ready ? <Button size="big" title="Zapisz pobyt" onPress={submit} /> : null}

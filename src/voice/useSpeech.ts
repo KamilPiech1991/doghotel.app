@@ -3,17 +3,7 @@
 // (można dyktować mikrofonem z klawiatury telefonu).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-
-type RecognitionAlternative = { transcript: string };
-type RecognitionResult = { isFinal: boolean; length: number; [i: number]: RecognitionAlternative };
-type RecognitionEvent = { resultIndex: number; results: { length: number; [i: number]: RecognitionResult } };
-type Recognition = {
-  lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
-  onresult: ((e: RecognitionEvent) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void; stop: () => void; abort: () => void;
-};
+import { listen, Recognition } from './listen';
 
 const getCtor = (): (new () => Recognition) | null => {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
@@ -21,15 +11,16 @@ const getCtor = (): (new () => Recognition) | null => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
 
-export const speechSupported = () => !!getCtor();
-
 const errorText: Record<string, string> = {
-  'not-allowed': 'Brak dostępu do mikrofonu. Zezwól na mikrofon dla tej strony w ustawieniach przeglądarki.',
-  'service-not-allowed': 'Rozpoznawanie mowy jest wyłączone w tej przeglądarce. Użyj mikrofonu na klawiaturze.',
-  'no-speech': 'Nic nie usłyszałem. Naciśnij mikrofon i powiedz polecenie.',
+  'not-allowed': 'Telefon nie pozwala tej stronie używać mikrofonu. Zezwól na mikrofon w ustawieniach przeglądarki albo dotknij „Wolę napisać”.',
+  'no-speech': 'Nic nie usłyszałem. Dotknij mikrofonu i powiedz jeszcze raz, trochę głośniej.',
   'audio-capture': 'Nie znaleziono mikrofonu.',
   network: 'Rozpoznawanie mowy potrzebuje internetu. Sprawdź połączenie.',
+  aborted: 'Słuchanie zostało przerwane. Dotknij mikrofonu i powiedz jeszcze raz.',
+  start: 'Nie udało się uruchomić mikrofonu. Spróbuj ponownie.',
 };
+/** Przeglądarka ma tę funkcję, ale w tym telefonie nie zadziała – ponawianie nic nie da. */
+const hopeless = ['service-not-allowed', 'language-not-supported'];
 
 /**
  * onFinal dostaje kilka wersji rozpoznanego tekstu (najbardziej prawdopodobna pierwsza),
@@ -39,57 +30,32 @@ export function useSpeech(onFinal: (alternatives: string[]) => void) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState('');
   const [error, setError] = useState('');
-  const rec = useRef<Recognition | null>(null);
+  const [supported, setSupported] = useState(() => !!getCtor());
+  const session = useRef<ReturnType<typeof listen> | null>(null);
   const finalCb = useRef(onFinal);
   finalCb.current = onFinal;
 
-  useEffect(() => () => rec.current?.abort(), []);
+  useEffect(() => () => session.current?.cancel(), []);
 
   const start = useCallback(() => {
     const Ctor = getCtor();
-    if (!Ctor) return setError('Ta przeglądarka nie obsługuje rozpoznawania mowy. Użyj mikrofonu na klawiaturze telefonu.');
-    rec.current?.abort();
-    const r = new Ctor();
-    r.lang = 'pl-PL';
-    r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 5;
-    let finals: string[][] = [];
-    r.onresult = e => {
-      let live = '';
-      finals = [];
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (res.isFinal) finals.push(Array.from({ length: res.length }, (_, k) => res[k].transcript));
-        else live += res[0].transcript;
-      }
-      setInterim([finals.map(f => f[0]).join(' '), live].join(' ').trim());
-    };
-    r.onerror = e => {
-      if (e.error !== 'aborted') setError(errorText[e.error] ?? `Błąd rozpoznawania mowy (${e.error}).`);
-    };
-    r.onend = () => {
-      setListening(false);
-      if (finals.length) {
-        // warianty: najlepszy tekst + alternatywy ostatniego fragmentu
-        const best = finals.map(f => f[0]).join(' ').trim();
-        const head = finals.slice(0, -1).map(f => f[0]).join(' ');
-        const alts = finals[finals.length - 1].map(a => `${head} ${a}`.trim());
-        finalCb.current([best, ...alts.filter(a => a !== best)]);
-      }
-    };
+    if (!Ctor) return setSupported(false);
+    session.current?.cancel();
     setError('');
     setInterim('');
-    rec.current = r;
-    try {
-      r.start();
-      setListening(true);
-    } catch {
-      setError('Nie udało się uruchomić mikrofonu. Spróbuj ponownie.');
-    }
+    setListening(true);
+    session.current = listen(new Ctor(), {
+      onInterim: setInterim,
+      onDone: res => {
+        setListening(false);
+        if ('texts' in res) finalCb.current(res.texts);
+        else if (hopeless.includes(res.error)) setSupported(false);
+        else setError(errorText[res.error] ?? `Błąd rozpoznawania mowy (${res.error}).`);
+      },
+    });
   }, []);
 
-  const stop = useCallback(() => rec.current?.stop(), []);
+  const stop = useCallback(() => session.current?.stop(), []);
 
-  return { listening, interim, error, start, stop, supported: speechSupported() };
+  return { listening, interim, error, start, stop, supported };
 }
