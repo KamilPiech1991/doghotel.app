@@ -1,0 +1,127 @@
+// Szczegóły pobytu: na telefonie osobny ekran, na komputerze panel obok kalendarza.
+import { useState } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { useStore } from '../store';
+import { dogNamesAnd, isKennelFree } from '../lib/booking';
+import { Care, formatCare, parseCare } from '../lib/care';
+import { displayMoment, zl } from '../lib/dates';
+import { bookingNeedsData, isOwnerIncomplete } from '../lib/incomplete';
+import { PENDING_PRICE } from '../lib/pricing';
+import { dueOf } from '../lib/report';
+import { Booking, BookingStatus, statusLabel } from '../lib/types';
+import { confirm, notify } from '../ui/dialog';
+import { Button, CallButton, Facts, Field, H2, KennelBadge, Note, Panel, Row, Text } from '../ui/components';
+import { colors, weight } from '../ui/theme';
+import { CareInputs, CareView } from './stayParts';
+
+/** Najważniejszy następny krok: potwierdzenie przyjazdu albo odbioru. */
+export function StayAction({ b }: { b: Booking }) {
+  const { setStatus } = useStore();
+  if (b.status === 'reserved') return <Button size="big" title="Potwierdź przyjazd" onPress={() => setStatus(b.id, 'checked_in')} />;
+  if (b.status === 'checked_in') return <Button size="big" title="Potwierdź odbiór" onPress={() => setStatus(b.id, 'checked_out')} />;
+  return null;
+}
+
+export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean; onClose?: () => void }) {
+  const { db, setStatus, addPayment, saveBooking } = useStore();
+  const [amount, setAmount] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Care | null>(null);
+  const [saving, setSaving] = useState(false);
+  const owner = db.owners.find(o => o.id === b.ownerId);
+  const names = dogNamesAnd(db, b);
+  const due = dueOf(b);
+  const care = parseCare(b.notes);
+  const known = owner && !isOwnerIncomplete(owner);
+  const dogNotes = db.dogs.filter(d => b.dogIds.includes(d.id) && d.notes && !bookingNeedsData(db, b));
+
+  const change = async (status: BookingStatus, question: string, okLabel: string, destructive = false) => {
+    if (status === 'reserved' && !isKennelFree(db, b.kennel, b.arrival, b.departure, b.id))
+      return notify('Nie można przywrócić', `Boks ${b.kennel} jest już zajęty w tym terminie. Dodaj nowy pobyt w innym boksie.`);
+    if (await confirm(question, `${names}, boks ${b.kennel}`, okLabel, destructive)) await setStatus(b.id, status);
+  };
+
+  const pay = async () => {
+    const n = Number((amount ?? '').replace(/\s/g, '').replace(',', '.'));
+    if (!Number.isFinite(n) || n === 0) return notify('Wpisz kwotę wpłaty', 'Np. 120 albo 120,50. Kwota z minusem oznacza zwrot.');
+    if (await confirm(n > 0 ? 'Zapisać wpłatę?' : 'Zapisać zwrot?', zl(Math.abs(n)), 'Zapisz')) if (await addPayment(b.id, n)) setAmount(null);
+  };
+
+  const saveCare = async () => {
+    if (!draft) return setDraft(care);
+    setSaving(true);
+    if (await saveBooking({ ...b, notes: formatCare(draft) })) setDraft(null);
+    setSaving(false);
+  };
+
+  const Box = panel ? View : Panel;
+  const line = panel ? { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 18, gap: 14 } : undefined;
+
+  return (
+    <View style={{ gap: panel ? 18 : 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: panel ? 0 : 4 }}>
+        <KennelBadge n={b.kennel} size={panel ? 54 : 64} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: panel ? 24 : 26, lineHeight: panel ? 29 : 31, fontWeight: weight.bold, letterSpacing: -0.4, color: colors.ink }}>{names}</Text>
+          <Text style={{ fontSize: 19, lineHeight: 26, color: b.status === 'cancelled' ? colors.red : colors.green, fontWeight: weight.medium }}>{statusLabel[b.status]}, boks {b.kennel}</Text>
+        </View>
+        {onClose ? <Button size="small" kind="secondary" title="Zamknij" onPress={onClose} style={{ alignSelf: 'flex-start', backgroundColor: colors.soft }} /> : null}
+      </View>
+
+      {bookingNeedsData(db, b) ? (
+        <View style={{ padding: 16, borderRadius: 20, backgroundColor: colors.amberSoft, gap: 12 }}>
+          <Text style={{ fontSize: 19, lineHeight: 26, color: colors.ink }}>Nie znamy jeszcze wszystkich danych psa. Cena policzy się po ich uzupełnieniu.</Text>
+          <Button kind="dark" title="Uzupełnij dane" onPress={() => router.push(`/uzupelnij/${b.ownerId}`)} />
+        </View>
+      ) : null}
+
+      <Box>
+        <Facts rows={[
+          ['Przyjazd', displayMoment(b.arrival)],
+          ['Odbiór', displayMoment(b.departure)],
+          ['Klient', known ? owner.name : 'do uzupełnienia'],
+          ['Telefon', owner?.phone || 'brak'],
+          ['Cena', b.total === null ? PENDING_PRICE : zl(b.total)],
+          ['Wpłacono', zl(b.paid)],
+          due > 0 && ['Do zapłaty', zl(due)],
+          b.status === 'reserved' && b.paid < b.deposit && ['Zaliczka', `${zl(b.deposit)}, jeszcze niewpłacona`],
+        ]} labelWidth={106} />
+      </Box>
+
+      <Box style={line}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <H2>Karmienie i leki</H2>
+          <Button size="small" kind={draft ? 'primary' : 'secondary'} title={saving ? 'Zapisuję…' : draft ? 'Zapisz' : 'Zmień'} label={draft ? 'Zapisz karmienie i leki' : 'Zmień karmienie i leki'} disabled={saving} onPress={saveCare} />
+        </View>
+        {draft ? <CareInputs value={draft} onChange={(key, text) => setDraft({ ...draft, [key]: text })} /> : <CareView care={care} />}
+        {!draft && dogNotes.length ? <Note>{dogNotes.map(d => `Z karty psa ${d.name}: ${d.notes}`).join('\n')}</Note> : null}
+      </Box>
+
+      {panel ? <StayAction b={b} /> : null}
+      {!panel && known && owner.phone ? <CallButton phone={owner.phone} name={owner.name} title={`Zadzwoń: ${owner.phone}`} /> : null}
+
+      {b.status !== 'cancelled' ? (
+        <>
+          <Row>
+            {b.status !== 'checked_out' ? <Button kind="secondary" title="Zmień pobyt" onPress={() => router.push(`/pobyt/${b.id}/edytuj`)} style={{ flex: 1 }} /> : null}
+            <Button kind="secondary" title={amount === null ? 'Dodaj wpłatę' : 'Zamknij wpłatę'} onPress={() => setAmount(amount === null ? '' : null)} style={{ flex: 1 }} />
+          </Row>
+          {amount !== null ? (
+            <Panel style={panel ? { backgroundColor: colors.soft, boxShadow: undefined } : undefined}>
+              <Field label="Kwota wpłaty (zł)" value={amount} onChange={setAmount} keyboardType="decimal-pad" />
+              <Row>
+                {due > 0 ? <Button kind="secondary" title={`Całość: ${zl(due)}`} onPress={() => setAmount(String(due).replace('.', ','))} style={{ flexGrow: 1 }} /> : null}
+                <Button title="Zapisz wpłatę" onPress={pay} style={{ flexGrow: 1 }} />
+              </Row>
+            </Panel>
+          ) : null}
+        </>
+      ) : null}
+      {owner ? <Button kind="secondary" title="Karta klienta" onPress={() => router.push(`/klient/${owner.id}`)} /> : null}
+      {b.status === 'reserved' ? <Button kind="quiet" title="Anuluj rezerwację" onPress={() => change('cancelled', 'Anulować rezerwację?', 'Anuluj rezerwację', true)} /> : null}
+      {b.status === 'cancelled' ? <Button kind="secondary" title="Przywróć rezerwację" onPress={() => change('reserved', 'Przywrócić rezerwację?', 'Przywróć')} /> : null}
+      {b.status === 'checked_in' ? <Button kind="quiet" title="To pomyłka, pies jeszcze nie przyjechał" onPress={() => change('reserved', 'Cofnąć potwierdzenie przyjazdu?', 'Cofnij')} /> : null}
+      {b.status === 'checked_out' ? <Button kind="quiet" title="To pomyłka, pies jeszcze tu jest" onPress={() => change('checked_in', 'Cofnąć potwierdzenie odbioru?', 'Cofnij')} /> : null}
+    </View>
+  );
+}

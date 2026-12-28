@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../store';
 import { incompleteList, isDogIncomplete, isOwnerIncomplete, placeholderDogNotes } from '../lib/incomplete';
-import { pln } from '../lib/dates';
+import { zl } from '../lib/dates';
 import { depositFor, quote } from '../lib/pricing';
 import { Dog, Owner, Size, sizeLabel, sizes } from '../lib/types';
 import { normalize } from '../lib/voice';
 import { notify } from '../ui/dialog';
-import { Button, DogAvatar, Field, H2, Note, Panel, Row, Screen, st, Tile } from '../ui/components';
-import { colors } from '../ui/theme';
+import { Button, Field, goBack, H2, Note, Panel, Row, Screen, st, Text, Tile } from '../ui/components';
 
 type Draft = { name: string; size: Size | null; notes: string };
 
@@ -29,7 +28,7 @@ export function CompleteData({ ownerId }: { ownerId: string }) {
   const [saving, setSaving] = useState(false);
   const set = (id: string, patch: Partial<Draft>) => setDrafts(p => ({ ...p, [id]: { ...p[id], ...patch } }));
 
-  if (!owner || !todo) return <Screen back title="Uzupełnij dane"><Note>Wszystkie dane są już uzupełnione.</Note><Button title="Wróć na Start" onPress={() => router.dismissTo('/')} /></Screen>;
+  if (!owner || !todo) return <Screen title="Uzupełnij dane"><Note>Wszystkie dane są już uzupełnione.</Note><Button title="Wróć na początek" onPress={() => router.dismissTo('/')} /></Screen>;
 
   const words = normalize(search).split(/\s+/).filter(Boolean);
   const owners = db.owners.filter(o => !isOwnerIncomplete(o) && words.every(w => normalize(`${o.name} ${o.phone}`).includes(w))).sort((a, b) => a.name.localeCompare(b.name, 'pl'));
@@ -61,22 +60,19 @@ export function CompleteData({ ownerId }: { ownerId: string }) {
     if (ok && target.id !== owner.id) ok = await deleteOwner(owner.id);
     setSaving(false);
     if (!ok) return;
-    router.dismissTo('/');
-    notify('Dane uzupełnione', total ? `${dogs.map(d => d.name).join(', ')}. Cena pobytu: ${pln(total)}.` : dogs.map(d => d.name).join(', '));
+    goBack();
+    notify('Dane uzupełnione', total ? `${dogs.map(d => d.name).join(', ')}. Cena pobytu: ${zl(total)}.` : dogs.map(d => d.name).join(', '));
   };
 
   return (
-    <Screen back title="Uzupełnij dane">
+    <Screen title="Uzupełnij dane" subtitle="Po zapisaniu policzę cenę pobytu." footer={<Button size="big" title={saving ? 'Zapisuję…' : 'Zapisz dane'} onPress={save} disabled={saving} />}>
       {todo.dogs.map(d => (
         <Panel key={d.id}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <DogAvatar dog={{ ...d, name: drafts[d.id].name }} size={52} />
-            <View style={{ flex: 1 }}><H2>{drafts[d.id].name || 'Pies'}</H2></View>
-          </View>
+          <H2>{drafts[d.id].name || 'Pies'}</H2>
           <Field label="Imię psa" value={drafts[d.id].name} onChange={v => set(d.id, { name: v })} />
           <Text style={st.label}>Jaki duży?</Text>
           <Row>{sizes.map(s => <Tile key={s} label={sizeLabel[s]} active={drafts[d.id].size === s} onPress={() => set(d.id, { size: s })} style={{ flex: 1 }} />)}</Row>
-          <Field label="Karmienie, leki, zachowanie (jeśli są)" value={drafts[d.id].notes} onChange={v => set(d.id, { notes: v })} multiline />
+          <Field label="Uwagi o psie (jeśli są)" value={drafts[d.id].notes} onChange={v => set(d.id, { notes: v })} multiline />
         </Panel>
       ))}
 
@@ -91,8 +87,8 @@ export function CompleteData({ ownerId }: { ownerId: string }) {
           ) : null}
           {known ? (
             <>
-              <Field label="Szukaj klienta" value={search} onChange={setSearch} placeholder="Nazwisko lub telefon" />
-              {owners.slice(0, 6).map(o => <Tile key={o.id} label={`${knownId === o.id ? '✓ ' : ''}${o.name}`} sub={o.phone || undefined} active={knownId === o.id} onPress={() => setKnownId(o.id)} />)}
+              <Field label="Szukaj: nazwisko lub telefon" value={search} onChange={setSearch} />
+              {owners.slice(0, 6).map(o => <Tile key={o.id} label={o.name} sub={o.phone || undefined} active={knownId === o.id} onPress={() => setKnownId(o.id)} />)}
               {owners.length > 6 ? <Note>Nie widać klienta? Wpisz nazwisko wyżej.</Note> : null}
             </>
           ) : (
@@ -104,8 +100,6 @@ export function CompleteData({ ownerId }: { ownerId: string }) {
         </Panel>
       ) : <Note>Właściciel: {owner.name}</Note>}
 
-      <Button title={saving ? 'Zapisuję…' : 'Zapisz dane'} onPress={save} disabled={saving} />
-      <Text style={{ fontSize: 17, lineHeight: 24, color: colors.muted, textAlign: 'center' }}>Po zapisaniu policzę cenę pobytu.</Text>
     </Screen>
   );
 }

@@ -119,6 +119,8 @@ ponownie z nowym hasłem (krok 5). Dane hotelu nie są przypisane do kont, więc
 
 ## Kopie zapasowe i koszty
 
+- **Automatycznie:** kopia w Arkuszu Google co godzinę i plik na Dysku raz dziennie –
+  [instrukcja](instrukcja-arkusz-google.md).
 - Darmowy plan Supabase **nie robi kopii zapasowych do pobrania**. Raz w miesiącu użyj w aplikacji:
   **Ustawienia → Pobierz kopię zapasową** i zapisz plik np. na Dysku Google.
   (Plan **Pro**, ok. 25 USD/mies., ma codzienne kopie z 7 dni.)

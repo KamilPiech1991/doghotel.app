@@ -1,8 +1,9 @@
-// Dane do eksportu listy klientów i psów do Excela (bez zależności od interfejsu – testowalne).
+// Dane do eksportu całej bazy (klienci, psy, pobyty) do Excela (bez zależności od interfejsu – testowalne).
 import type { Row, SheetData } from 'write-excel-file/universal';
 import { isDogIncomplete } from './incomplete';
-import { DB, sizeLabel } from './types';
-import { localDateKey } from './dates';
+import { DB, sizeLabel, statusLabel } from './types';
+import { localDateKey, localTime } from './dates';
+import { parseCare } from './care';
 
 export type ExportSheet = { sheet: string; data: SheetData; columns: { width: number }[]; stickyRowsCount: number };
 
@@ -16,6 +17,8 @@ const day = (iso: string | undefined) => {
   const [y, m, d] = localDateKey(iso).split('-').map(Number);
   return { value: new Date(Date.UTC(y, m - 1, d)), type: Date, format: 'dd.mm.yyyy' };
 };
+
+export const cells = { head, text, num, int, day };
 
 export function buildClientExport(db: DB): ExportSheet[] {
   const active = db.bookings.filter(b => b.status !== 'cancelled');
@@ -53,10 +56,25 @@ export function buildClientExport(db: DB): ExportSheet[] {
     ),
   ];
 
+  const stayRows: SheetData = [
+    head(['Przyjazd', 'Godzina', 'Odbiór', 'Godzina', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Karmienie', 'Leki', 'Informacje od właściciela']),
+    ...[...db.bookings].sort((a, b) => b.arrival.localeCompare(a.arrival)).map(b => {
+      const o = db.owners.find(x => x.id === b.ownerId);
+      const care = parseCare(b.notes);
+      return [
+        day(b.arrival), text(localTime(b.arrival)), day(b.departure), text(localTime(b.departure)), int(b.kennel),
+        text(b.dogIds.map(id => db.dogs.find(d => d.id === id)?.name ?? '?').join(', ')), text(o?.name), text(o?.phone), text(statusLabel[b.status]),
+        b.total === null ? text('') : num(b.total), num(b.paid), num(b.status === 'cancelled' ? 0 : Math.max(0, (b.total ?? 0) - b.paid)),
+        text(care.food), text(care.meds), text(care.info),
+      ];
+    }),
+  ];
+
   return [
     { sheet: 'Klienci', data: clientRows, columns: [28, 16, 26, 11, 14, 14, 14, 18, 14, 15, 36].map(width => ({ width })), stickyRowsCount: 1 },
     { sheet: 'Psy', data: dogRows, columns: [18, 28, 16, 11, 10, 18, 14, 14, 36].map(width => ({ width })), stickyRowsCount: 1 },
+    { sheet: 'Pobyty', data: stayRows, columns: [13, 10, 13, 10, 7, 20, 28, 16, 16, 12, 14, 15, 30, 30, 36].map(width => ({ width })), stickyRowsCount: 1 },
   ];
 }
 
-export const exportFileName = (todayKey: string) => `psotelgracja-klienci-${todayKey}.xlsx`;
+export const exportFileName = (todayKey: string) => `psotelgracja-baza-${todayKey}.xlsx`;

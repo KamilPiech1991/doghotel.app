@@ -21,6 +21,8 @@ type Store = {
   saveDog: (d: Omit<Dog, 'id'> & { id?: string }) => Promise<string | null>;
   deleteDog: (id: string) => Promise<boolean>;
   saveBooking: (b: Booking) => Promise<boolean>;
+  /** tylko cofnięcie pobytu dodanego przed chwilą; zwykłe pobyty się anuluje */
+  deleteBooking: (id: string) => Promise<boolean>;
   setStatus: (id: string, status: BookingStatus) => Promise<boolean>;
   addPayment: (id: string, amount: number) => Promise<boolean>;
   updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
@@ -185,6 +187,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ...p, bookings: p.bookings.some(x => x.id === b.id) ? p.bookings.map(x => (x.id === b.id ? b : x)) : [...p.bookings, b],
   })), [commit]);
 
+  const deleteBooking = useCallback((id: string) => commit(() => remote.deleteBooking(id), p => ({ ...p, bookings: p.bookings.filter(b => b.id !== id) })), [commit]);
+
   const setStatus = useCallback((id: string, status: BookingStatus) => commit(() => remote.setStatus(id, status), p => ({
     ...p, bookings: p.bookings.map(b => (b.id === id ? { ...b, status } : b)),
   })), [commit]);
@@ -211,8 +215,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<Store>(
-    () => ({ db, mode, userEmail: email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, setStatus, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, readLocalData: readLocal, markLocalDataMoved }),
-    [db, mode, email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, setStatus, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, markLocalDataMoved],
+    () => ({ db, mode, userEmail: email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, readLocalData: readLocal, markLocalDataMoved }),
+    [db, mode, email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, markLocalDataMoved],
   );
 
   if (phase === 'loading') return <Spinner />;

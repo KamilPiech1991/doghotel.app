@@ -7,7 +7,10 @@ import { plural, today } from '../../src/lib/dates';
 import { sizeLabel, sizes } from '../../src/lib/types';
 import { downloadText, pickTextFile } from '../../src/lib/backupWeb';
 import { confirm, notify } from '../../src/ui/dialog';
+import { PushCard } from '../../src/push';
 import { Button, H2, Note, NumberField, Panel, Screen, Warning } from '../../src/ui/components';
+import { buildClientExport, exportFileName } from '../../src/lib/exportClients';
+import { saveExcel } from '../../src/excel';
 
 const count = (d: DB) =>
   `${d.owners.length} ${plural(d.owners.length, 'klient', 'klientów', 'klientów')}, ${d.dogs.length} ${plural(d.dogs.length, 'pies', 'psy', 'psów')}, ${d.bookings.length} ${plural(d.bookings.length, 'pobyt', 'pobyty', 'pobytów')}`;
@@ -53,21 +56,22 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen home title="Ustawienia">
+    <Screen title="Ustawienia">
+      <PushCard settings />
 
       <Panel>
         <H2>{remoteMode ? 'Konto i baza danych' : 'Zapis danych'}</H2>
         {remoteMode ? (
           <>
             <Note>Zalogowano jako: {userEmail}</Note>
-            <Note>Dane są zapisywane w bazie Supabase i widoczne na wszystkich telefonach personelu. Zmiany z innych urządzeń pojawiają się automatycznie.</Note>
+            <Note>Dane są zapisywane we wspólnej bazie i widać je na wszystkich telefonach i komputerach. Zmiany z innych urządzeń pojawiają się automatycznie.</Note>
             {localData ? (
               <>
                 <Warning>Na tym telefonie są dane zapisane wcześniej lokalnie ({count(localData)}).</Warning>
-                <Button title="⬆ Prześlij dane z tego telefonu do bazy" onPress={moveLocalToDb} />
+                <Button title="Prześlij dane z tego telefonu do bazy" onPress={moveLocalToDb} />
               </>
             ) : null}
-            <Button title="Wyloguj się" kind="outline" onPress={signOut} />
+            <Button title="Wyloguj się" kind="secondary" onPress={signOut} />
           </>
         ) : (
           <Warning>Baza danych nie jest podłączona – dane są zapisywane tylko na tym urządzeniu.</Warning>
@@ -94,22 +98,23 @@ export default function SettingsScreen() {
         <Note>{remoteMode ? 'Plik z kopią wszystkich danych z bazy – na wszelki wypadek, np. raz w miesiącu.' : 'Dane są zapisane tylko w tej przeglądarce na tym telefonie. Wyczyszczenie danych przeglądarki lub zmiana telefonu usunie je. Rób kopię regularnie, np. raz w tygodniu, i zapisuj plik na Dysku Google lub w mailu.'}</Note>
         {web ? (
           <>
-            <Button title="⬇ Pobierz kopię zapasową" onPress={exportBackup} />
-            <Button title="⬆ Przywróć z pliku" kind="outline" onPress={importBackup} />
+            <Button title="Pobierz całą bazę do Excela" kind="secondary" onPress={() => saveExcel(() => buildClientExport(db), exportFileName(today()))} />
+            <Button title="Pobierz kopię zapasową" onPress={exportBackup} />
+            <Button title="Przywróć z pliku" kind="secondary" onPress={importBackup} />
           </>
         ) : <Note>Kopia zapasowa jest dostępna w wersji przeglądarkowej.</Note>}
       </Panel>
 
       <Panel>
         <H2>Dane testowe</H2>
-        <Button title="Wczytaj dane przykładowe" kind="outline" onPress={async () => {
+        <Button title="Wczytaj dane przykładowe" kind="secondary" onPress={async () => {
           if (await confirm('Wczytać dane przykładowe?', remoteMode ? 'UWAGA: wszystkie dane w bazie (na wszystkich telefonach) zostaną zastąpione przykładowymi.' : 'Obecne dane zostaną zastąpione przykładowymi.', 'Wczytaj', true)) loadDemo();
         }} />
         <Button title="Usuń wszystkie dane" kind="danger" onPress={async () => {
           if (await confirm('Usunąć WSZYSTKIE dane?', remoteMode ? 'Klienci, psy i pobyty zostaną usunięte z BAZY – na wszystkich telefonach. Najpierw pobierz kopię zapasową!' : 'Klienci, psy i pobyty zostaną usunięte z tego urządzenia. Najpierw pobierz kopię zapasową!', 'Usuń wszystko', true)) replaceAll(emptyDb());
         }} />
       </Panel>
-      <Note>Wersja 0.3 · {remoteMode ? 'baza Supabase' : 'zapis lokalny'}</Note>
+      <Note>Wersja 1.0, {remoteMode ? 'wspólna baza danych' : 'zapis lokalny'}</Note>
     </Screen>
   );
 }
