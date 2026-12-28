@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { Icon, IconName } from './Icon';
 import { Tap, Text } from './components';
+import { Logo } from './Logo';
 import { cardShadow, colors, weight } from './theme';
 
 const items: { path: string; name: string; icon: IconName; also: string[] }[] = [
@@ -16,9 +17,9 @@ export function SideMenu() {
   const path = usePathname();
   return (
     <View role="navigation" accessibilityLabel="Menu" style={{ width: 236, paddingVertical: 28, paddingHorizontal: 14, gap: 26, backgroundColor: colors.white, boxShadow: cardShadow, zIndex: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 }}>
-        <Icon name="paw" size={30} color={colors.green} />
-        <Text style={{ fontSize: 23, lineHeight: 30, fontWeight: weight.bold, letterSpacing: -0.4, color: colors.green }}>Psotelgracja</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8 }}>
+        <Logo height={70} />
+        <Text style={{ flex: 1, fontSize: 20, lineHeight: 25, fontWeight: weight.bold, color: colors.green }}>Panel kontrolny</Text>
       </View>
       <View style={{ gap: 6 }}>
         {items.map(i => {

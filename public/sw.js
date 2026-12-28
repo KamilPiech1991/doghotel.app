@@ -10,7 +10,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(m.title || 'Psotelgracja', {
     body: m.body || 'Sprawdź dzisiejsze przyjazdy i odjazdy.',
     tag: m.tag, renotify: !!m.tag, requireInteraction: true, vibrate: [200, 100, 200],
-    icon: `${scope()}icon-192.png`, badge: `${scope()}icon-192.png`, lang: 'pl',
+    icon: `${scope()}icon-192.png`, badge: `${scope()}badge-96.png`, lang: 'pl',
   }));
 });
 

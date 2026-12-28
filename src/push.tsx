@@ -59,7 +59,7 @@ async function connectServer(reg: ServiceWorkerRegistration): Promise<boolean> {
 }
 
 const show = (reg: ServiceWorkerRegistration, m: PushMessage) =>
-  reg.showNotification(m.title, { body: m.body, tag: m.tag, requireInteraction: true, icon: `${baseUrl}/icon-192.png`, badge: `${baseUrl}/icon-192.png`, lang: 'pl' });
+  reg.showNotification(m.title, { body: m.body, tag: m.tag, requireInteraction: true, icon: `${baseUrl}/icon-192.png`, badge: `${baseUrl}/badge-96.png`, lang: 'pl' });
 
 /** Działa w tle aplikacji: odnawia zgodę, reaguje na kliknięcie powiadomienia, a bez wysyłki z bazy samo pokazuje dzień. */
 export function PushHost() {

@@ -22,7 +22,7 @@ export function LoginScreen() {
   };
 
   return (
-    <Screen plain title="Zaloguj się">
+    <Screen plain title="Zaloguj się" logo>
       <Panel>
         <Field label="E-mail" value={email} onChange={setEmail} keyboardType="email-address" />
         <View style={st.field}>

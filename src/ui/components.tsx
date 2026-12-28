@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Bell } from './Bell';
 import { Icon, IconName } from './Icon';
+import { LogoTile } from './Logo';
 import { fontFamily, Text, TextInput } from './Text';
 import { useWide } from './hooks';
 import { buttonShadow, cardShadow, colors, footerShadow, weight } from './theme';
@@ -49,10 +50,12 @@ export function BackButton({ onPress = goBack }: { onPress?: () => void }) {
  * Ekran. Telefon: strzałka „Wróć” w lewym górnym rogu, pod nią tytuł. Komputer: „Wróć” i tytuł w jednym rzędzie, dzwonek po prawej.
  * `right` – np. przełącznik widoku, `footer` – przypięte do dołu, zawsze pod kciukiem, `full` – cała szerokość na komputerze.
  */
-export function Screen({ children, title, subtitle, back = true, onBack, right, footer, full, plain }: {
+export function Screen({ children, title, subtitle, back = true, onBack, right, footer, full, plain, logo }: {
   children: React.ReactNode; title?: string; subtitle?: string; back?: boolean; onBack?: () => void; right?: React.ReactNode; footer?: React.ReactNode; full?: boolean;
   /** bez „Wróć” i dzwonka (logowanie, błędy) */
   plain?: boolean;
+  /** logo hotelu nad tytułem */
+  logo?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const wide = useWide();
@@ -67,7 +70,8 @@ export function Screen({ children, title, subtitle, back = true, onBack, right, 
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* pasek stanu telefonu (biały zegar i bateria) zawsze na zielonym */}
       <View style={{ height: insets.top, backgroundColor: colors.green }} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[wide ? st.bodyWide : st.body, plain && wide && { width: 520, maxWidth: '100%', alignSelf: 'center', paddingTop: 96 }]}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[wide ? st.bodyWide : st.body, plain && wide && { width: 520, maxWidth: '100%', alignSelf: 'center', paddingTop: logo ? 48 : 96 }]}>
+        {logo ? <View style={{ alignItems: 'center' }}><LogoTile size={wide ? 95 : 80} /></View> : null}
         {wide ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, zIndex: 5 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, flex: 1, minWidth: 0 }}>{back && !plain ? <BackButton onPress={onBack} /> : null}{heading}</View>
