@@ -124,18 +124,19 @@ const levenshtein = (a: string, b: string) => {
   return dp[a.length][b.length];
 };
 
-/** Czy słowo z wypowiedzi to (odmienione) imię: „Lunę” ≈ „Luna”, „Reksia” ≈ „Reksio”, „Borysa” ≈ „Borys”. */
-export function nameMatches(word: string, name: string): boolean {
+/** Jak dobrze słowo pasuje do imienia: 3 = to samo, 2 = odmienione („Lunę” ≈ „Luna”, „Reksia” ≈ „Reksio”), 1 = podobne (przesłyszenie), 0 = nie pasuje. */
+export function nameScore(word: string, name: string): 0 | 1 | 2 | 3 {
   const w = normalize(word);
   const n = normalize(name);
-  if (!w || !n) return false;
-  if (w === n) return true;
-  if (n.length < 3 || w.length < 3) return false;
+  if (!w || !n) return 0;
+  if (w === n) return 3;
+  if (n.length < 3 || w.length < 3) return 0;
   let p = 0;
   while (p < w.length && p < n.length && w[p] === n[p]) p++;
-  if (p >= Math.max(3, n.length - 2) && Math.abs(w.length - n.length) <= 3) return true;
-  return n.length >= 4 && Math.abs(w.length - n.length) <= 1 && levenshtein(w, n) <= 1;
+  if (p >= Math.max(3, n.length - 2) && Math.abs(w.length - n.length) <= 3) return 2;
+  return n.length >= 4 && Math.abs(w.length - n.length) <= 1 && levenshtein(w, n) <= 1 ? 1 : 0;
 }
+export const nameMatches = (word: string, name: string) => nameScore(word, name) > 0;
 
 const stopWords = new Set([
   'od', 'do', 'i', 'oraz', 'z', 'na', 'o', 'w', 'we', 'boks', 'boksie', 'boksu', 'kojec', 'kojca', 'kojcu',
@@ -176,10 +177,11 @@ export function extractName(text: string): string {
 
 function findDogs(words: string[], db: DB): { dogs: Dog[]; candidates: Dog[]; problems: string[] } {
   const usable = words.filter((w, i) => !stopWords.has(w) && !isDateWord(words, i));
-  const hits = db.dogs.filter(d => {
-    const parts = normalize(d.name).split(/\s+/);
-    return parts.every(part => usable.some(w => nameMatches(w, part)));
-  });
+  const parts = new Map(db.dogs.map(d => [d.id, normalize(d.name).split(/\s+/)]));
+  // słowo, które jest czyimś imieniem („Luna”), nie jest przesłyszeniem innego („Lena”)
+  const known = new Set(usable.filter(w => [...parts.values()].some(ps => ps.some(part => nameScore(w, part) >= 2))));
+  const fit = (d: Dog) => Math.min(...parts.get(d.id)!.map(part => Math.max(0, ...usable.map(w => { const s = nameScore(w, part); return s === 1 && known.has(w) ? 0 : s; }))));
+  const hits = db.dogs.map(d => ({ d, s: fit(d) })).filter(h => h.s > 0).sort((a, b) => b.s - a.s).map(h => h.d);
   if (!hits.length) return { dogs: [], candidates: [], problems: [] };
 
   // jeśli wymieniono też nazwisko/imię właściciela – zawęź
