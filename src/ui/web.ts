@@ -13,7 +13,7 @@ select,input,textarea,button{font-family:${fontFamily}}
 :focus-visible{outline:3px solid #F2B632!important;outline-offset:2px}
 @keyframes psotel-dzwonek{0%,42%,100%{transform:rotate(0)}6%,18%,30%{transform:rotate(13deg)}12%,24%,36%{transform:rotate(-13deg)}}
 [data-dzwoni="1"]{transform-origin:50% 12%;animation:psotel-dzwonek 3.2s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){[data-dzwoni="1"]{animation:none}}
+@media (prefers-reduced-motion:reduce){[data-dzwoni="1"]{animation:none}*{transition-duration:0s!important}}
 `;
 
 if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getElementById('psotel-css')) {

@@ -42,7 +42,7 @@ export function NoticeList({ onOpen }: { onOpen: () => void }) {
   const go = (f: () => void) => () => { onOpen(); f(); };
   return (
     <View style={{ gap: 12 }}>
-      <H2>{noticesTitle(n)}</H2>
+      <H2>{noticesTitle(n.all)}</H2>
       {n.arrivals.map(b => <LineItem key={b.id} badge={<KennelBadge n={b.kennel} size={50} />} title={`${dogNamesAnd(db, b)}: przyjazd`} sub={`o ${localTime(b.arrival)}, ${ownerName(db, b.ownerId)}`} onPress={go(() => openStay(b.id, true))} />)}
       {n.departures.map(b => <LineItem key={b.id} badge={<KennelBadge n={b.kennel} size={50} />} title={`${dogNamesAnd(db, b)}: odjazd`} sub={`o ${localTime(b.departure)}, ${ownerName(db, b.ownerId)}`} onPress={go(() => openStay(b.id, true))} />)}
       {n.todo.map(t => <LineItem key={t.owner.id} amber badge={<Exclaim size={50} />} title={`Uzupełnij dane: ${t.dogs.map(d => d.name).join(', ') || t.owner.name}`} sub={todoWhen(t.next, n.day)} onPress={go(() => openTodo(t.owner.id))} />)}

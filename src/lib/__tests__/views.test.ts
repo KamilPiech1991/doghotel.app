@@ -3,7 +3,7 @@ import { kennelBars, monthDays, weekdayIndex } from '../calendar';
 import { displayMid, onDay, parseLocal, untilDay, zl } from '../dates';
 import { demoDb, emptyDb } from '../data';
 import { placeholderDogNotes, placeholderOwnerName } from '../incomplete';
-import { dayNotices, noticesTitle } from '../notifications';
+import { dayNotices, noticeId, noticesTitle, withoutHidden } from '../notifications';
 import { buildReportExport, lastMonths, monthReport } from '../report';
 import { searchDogs } from '../search';
 import { Booking, DB } from '../types';
@@ -44,6 +44,11 @@ describe('powiadomienia dnia', () => {
     expect([n.arrivals.map(b => b.id), n.departures.map(b => b.id), n.todo.map(t => t.next?.id), n.count]).toEqual([['a'], ['b', 'c'], ['e'], 4]);
     expect(noticesTitle(n)).toBe('Dziś jeden przyjazd i dwa odjazdy');
     expect(noticesTitle(dayNotices(emptyDb(), day))).toMatch(/nikt nie/);
+
+    // usunięte palcem znikają z listy i z liczby przy dzwonku, ale tylko danego dnia
+    const left = withoutHidden(n, day, [noticeId(day, 'odjazd', 'b'), noticeId(day, 'dane', 'n'), noticeId('2020-01-01', 'przyjazd', 'a')]);
+    expect([left.arrivals.map(b => b.id), left.departures.map(b => b.id), left.todo, left.count]).toEqual([['a'], ['c'], [], 2]);
+    expect(withoutHidden(n, day, n.ids).count).toBe(0);
   });
 });
 

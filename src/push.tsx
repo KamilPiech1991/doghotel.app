@@ -80,7 +80,7 @@ export function PushHost() {
     register().then(connectServer).then(ok => { if (ok && mode === 'local') setMode('server'); }).catch(() => {});
   }, [m]);
 
-  const messages = pushMessages(pushEvents(db, n), n.day);
+  const messages = pushMessages(pushEvents(db, n.all), n.day);
   useEffect(() => {
     if (m !== 'local' || !messages.length) return;
     (async () => {
