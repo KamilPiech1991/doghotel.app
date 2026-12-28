@@ -99,7 +99,7 @@ export function PhoneStart() {
             <MenuTile icon="people" label="Klienci i psy" bg="#EFE2FD" accent="#7E22CE" onPress={() => router.navigate('/klienci')} />
             </View>
             <View style={tileRow}>
-            <MenuTile icon="history" label="Dawne pobyty" bg="#FFE0E9" accent="#B0174F" onPress={() => router.navigate('/historia')} />
+            <MenuTile icon="star" label="Poproś o opinię" bg="#FFE0E9" accent="#B0174F" onPress={() => router.push('/opinia')} />
             <MenuTile icon="settings" label="Ustawienia" bg="#DFE8E3" accent="#3F5248" onPress={() => router.navigate('/ustawienia')} />
             </View>
           </View>
