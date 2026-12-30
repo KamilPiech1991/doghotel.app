@@ -34,10 +34,11 @@ describe('dane do uzupełnienia', () => {
 
   it('nie podaje ceny, dopóki nie znamy wielkości psa', () => {
     const db = withNew();
-    const b = db.bookings.at(-1)!;
     const dog = db.dogs.at(-1)!;
-    expect(quote(db.settings, [dog], b.arrival, b.departure)).toMatchObject({ total: null, pending: true });
-    expect(quote(db.settings, [{ ...dog, notes: undefined }], b.arrival, b.departure).total).toBe(240);
+    // stały termin bez świąt, bo dni świąteczne są droższe
+    const [from, to] = [new Date('2027-02-01T10:00').toISOString(), new Date('2027-02-04T10:00').toISOString()];
+    expect(quote(db.settings, [dog], from, to)).toMatchObject({ total: null, pending: true });
+    expect(quote(db.settings, [{ ...dog, notes: undefined }], from, to).total).toBe(240);
   });
 
   it('dzieli imiona', () => {
