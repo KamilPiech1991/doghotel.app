@@ -55,7 +55,13 @@ Kopia zapasowa: Supabase w planie darmowym nie robi kopii do pobrania – co jak
 **Ustawienia → Pobierz kopię zapasową**. Uwaga: darmowy projekt jest usypiany po tygodniu bez żadnego użycia
 (budzi się z panelu Supabase).
 
-### Kopia w Arkuszu Google (co godzinę)
+### Kopia w Notion (od razu po zapisie)
+
+📄 **[docs/instrukcja-notion.md](docs/instrukcja-notion.md)**: bazy Psy i Pobyty w Notion uzupełniają się po każdym zapisie w aplikacji.
+Wyzwalacze i kolejka z [`supabase/notion.sql`](supabase/notion.sql) wywołują funkcję [`supabase/functions/notion`](supabase/functions/notion/index.ts);
+awaria Notion nie blokuje zapisu pobytu, a wysłanie jest ponawiane co 5 minut.
+
+### Inna możliwość: kopia w Arkuszu Google (co godzinę)
 
 📄 **[docs/instrukcja-arkusz-google.md](docs/instrukcja-arkusz-google.md)**: arkusz z zakładkami Klienci, Psy i Pobyty oraz dzienne pliki
 z kopią na Dysku. Skrypt [`google-arkusz/psotelgracja.gs`](google-arkusz/psotelgracja.gs) czyta dane przez funkcję
@@ -128,7 +134,7 @@ src/ui/              komponenty, kolory, okna dialogowe
 src/store.tsx        stan aplikacji: tryb bazy (Supabase) albo lokalny, logowanie, odświeżanie na żywo
 src/backend/         klient Supabase i tłumaczenie wierszy bazy na model aplikacji
 supabase/migrations/ schemat bazy: tabele, reguły (triggery), RLS, funkcje
-supabase/functions/  funkcja wysyłająca powiadomienia push
+supabase/functions/  funkcje: powiadomienia push i kopia w Notion
 google-arkusz/       skrypt kopii w Arkuszu Google (Apps Script)
 supabase/__tests__/  testy schematu na prawdziwym PostgreSQL (PGlite)
 scripts/             uzupełnienie strony o dane PWA po buildzie

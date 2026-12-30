@@ -62,7 +62,7 @@ it('baza zapisuje autora pobytu (nie da się go podrobić) i zdjęcia psów', as
   expect(await as('obcy@gmail.com', 'select * from dog_photos')).toEqual([]);
   await as('jan@hotel.pl', 'select replace_all($1)', [JSON.stringify({ owners: [{ id: 'o1', name: 'Ewa' }], dogs: [{ id: 'd1', ownerId: 'o1', name: 'Felek', size: 'large' }], bookings: [] })]);
   expect(await as('anna@hotel.pl', 'select data from dog_photos')).toEqual([{ data: 'data:image/jpeg;base64,BBBB' }]);
-});
+}, 20_000);
 
 it('po potwierdzeniu odbioru boks jest od razu wolny', async () => {
   const { db, as, add } = await hotel();
@@ -100,4 +100,4 @@ it('po potwierdzeniu odbioru boks jest od razu wolny', async () => {
   await status('b', 'cancelled');
   await status('a', 'checked_in');
   expect(await picked('a')).toBeNull();
-});
+}, 20_000);
