@@ -70,6 +70,16 @@ Zalecane – żeby nikt obcy nie mógł sam założyć konta:
 Zmiana zapomnianego hasła: **Authentication → Users** → przy osobie **…** → **Delete user**, a potem załóż konto
 ponownie z nowym hasłem (krok 5). Dane hotelu nie są przypisane do kont, więc nic nie zginie.
 
+### Konto główne (tylko ono zmienia ustawienia)
+
+Uruchom w SQL Editorze całość [supabase/konto-glowne.sql](../supabase/konto-glowne.sql) (po pozostałych skryptach), a potem wskaż konto:
+
+```sql
+update public.staff set admin = (email = 'adres@email.pl');
+```
+
+Pozostałe konta zamiast **Ustawień** widzą **Moje konto**: powiadomienia i wylogowanie. Dopóki nikogo nie wskażesz, ustawienia widzi każdy.
+
 ## Krok 6. Skopiuj adres i klucz bazy
 
 1. Kliknij **Connect** (u góry projektu) albo przejdź do **Project Settings → API Keys**.
