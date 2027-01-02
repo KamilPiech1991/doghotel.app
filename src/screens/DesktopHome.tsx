@@ -22,9 +22,9 @@ import { StayDetails } from './StayDetails';
 import { StayFields, StayPreset, StaySave, useStayForm } from './StayForm';
 import { isEmpty, Welcome } from './Welcome';
 
-type Side = { kind: 'today' } | { kind: 'stay'; id: string } | { kind: 'new'; key: number; preset: StayPreset };
+type Side = { kind: 'today' } | { kind: 'stay'; id: string; sms?: boolean } | { kind: 'new'; key: number; preset: StayPreset };
 type Draft = { kennel: number | null; from: string; to: string; name: string };
-type Params = { pobyt?: string; nowy?: string; ownerId?: string; dogIds?: string; date?: string; kennel?: string };
+type Params = { pobyt?: string; sms?: string; nowy?: string; ownerId?: string; dogIds?: string; date?: string; kennel?: string };
 
 export function DesktopHome() {
   const { db } = useStore();
@@ -39,13 +39,13 @@ export function DesktopHome() {
 
   // wejście z innego miejsca: szczegóły pobytu albo nowy pobyt wybranego klienta
   useEffect(() => {
-    if (p.pobyt) setSide({ kind: 'stay', id: p.pobyt });
+    if (p.pobyt) setSide({ kind: 'stay', id: p.pobyt, sms: !!p.sms });
     else if (p.nowy) setSide({ kind: 'new', key: Date.now(), preset: { ownerId: p.ownerId, dogIds: p.dogIds?.split(','), date: p.date, kennel: Number(p.kennel) || undefined } });
-  }, [p.pobyt, p.nowy, p.ownerId, p.dogIds, p.date, p.kennel]);
+  }, [p.pobyt, p.sms, p.nowy, p.ownerId, p.dogIds, p.date, p.kennel]);
 
-  const clear = () => { mover.cancel(); if (p.pobyt || p.nowy) router.setParams({ pobyt: undefined, nowy: undefined, ownerId: undefined, dogIds: undefined, date: undefined, kennel: undefined } as Params); };
+  const clear = () => { mover.cancel(); if (p.pobyt || p.nowy) router.setParams({ pobyt: undefined, sms: undefined, nowy: undefined, ownerId: undefined, dogIds: undefined, date: undefined, kennel: undefined } as Params); };
   const close = () => { clear(); setSide({ kind: 'today' }); setDraft(undefined); };
-  const show = (id: string) => { clear(); setDraft(undefined); setSide({ kind: 'stay', id }); };
+  const show = (id: string, sms = false) => { clear(); setDraft(undefined); setSide({ kind: 'stay', id, sms }); };
   const add = (preset: StayPreset) => { clear(); setSide(s => (s.kind === 'new' ? { ...s, preset: { ...s.preset, ...preset } } : { kind: 'new', key: Date.now(), preset })); };
 
   const stay = side.kind === 'stay' ? db.bookings.find(b => b.id === side.id) : undefined;
@@ -103,7 +103,7 @@ export function DesktopHome() {
               {side.kind === 'new' && !mover.settled ? <NewPanel key={side.key} preset={side.preset} onClose={close} onSaved={show} onDraft={setDraft} /> : null}
               {side.kind === 'stay' && !mover.settled ? (
                 <Panel style={{ borderRadius: 24, padding: 22 }}>
-                  {stay ? <StayDetails key={stay.id} b={stay} panel onClose={close} /> : <Note>Nie znaleziono pobytu.</Note>}
+                  {stay ? <StayDetails key={stay.id} b={stay} panel sms={side.sms} onClose={close} /> : <Note>Nie znaleziono pobytu.</Note>}
                 </Panel>
               ) : null}
               {side.kind === 'today' && !mover.settled ? (
@@ -137,7 +137,7 @@ export function DesktopHome() {
   );
 }
 
-function NewPanel({ preset, onClose, onSaved, onDraft }: { preset: StayPreset; onClose: () => void; onSaved: (id: string) => void; onDraft: (d: Draft) => void }) {
+function NewPanel({ preset, onClose, onSaved, onDraft }: { preset: StayPreset; onClose: () => void; onSaved: (id: string, sms: boolean) => void; onDraft: (d: Draft) => void }) {
   const f = useStayForm({ preset, onSaved });
   const name = f.names.join(', ') || 'nowy pobyt';
   useEffect(() => onDraft({ kennel: f.kennel, from: f.from, to: f.to, name }), [f.kennel, f.from, f.to, name]);
