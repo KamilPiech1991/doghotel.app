@@ -21,17 +21,29 @@ export type Dog = {
 
 export type BookingStatus = 'reserved' | 'checked_in' | 'checked_out' | 'cancelled';
 
+/** Rabat na cały pobyt: procent albo kwota w złotych. */
+export type Discount = {
+  type: 'percent' | 'amount';
+  value: number;
+  /** Cena przed rabatem; brak = policzy się po uzupełnieniu danych psa. */
+  before?: number;
+};
+
 export type Booking = {
   id: string;
   ownerId: string;
   dogIds: string[];
   kennel: number;
+  /** Boks z początku pobytu – tylko gdy psa przeniesiono w trakcie. W bazie pilnuje tego serwer (supabase/boks-i-rabat.sql). */
+  originalKennel?: number;
   /** ISO 8601 (UTC) – moment przyjazdu */
   arrival: string;
   /** ISO 8601 (UTC) – moment odbioru */
   departure: string;
   status: BookingStatus;
+  /** cena po rabacie */
   total: number | null;
+  discount?: Discount;
   deposit: number;
   paid: number;
   notes?: string;

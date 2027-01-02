@@ -1,6 +1,16 @@
 import { Booking, DB } from './types';
 import { dayRange, hourOptions, parseLocal } from './dates';
 
+/** Od przyjazdu (potwierdzonego albo według godziny) pies jest w boksie i zmiana boksu jest przeniesieniem. */
+export const stayStarted = (b: Booking, now = Date.now()) => b.status !== 'reserved' || Date.parse(b.arrival) <= now;
+
+/** Pobyt w innym boksie, z zapamiętanym boksem pierwotnym. Ta sama reguła co w bazie: supabase/boks-i-rabat.sql. */
+export const withKennel = (b: Booking, kennel: number, now = Date.now()): Booking => {
+  if (kennel === b.kennel) return b;
+  const original = stayStarted(b, now) ? b.originalKennel ?? b.kennel : kennel;
+  return { ...b, kennel, originalKennel: original === kennel ? undefined : original };
+};
+
 const active = (b: Booking) => b.status !== 'cancelled';
 
 /** Po potwierdzeniu odbioru boks jest od razu wolny, bez czekania na planowaną godzinę i na sprzątanie. */

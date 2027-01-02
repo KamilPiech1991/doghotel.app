@@ -1,4 +1,4 @@
-import { Dog, Settings, Size } from './types';
+import { Discount, Dog, Settings, Size } from './types';
 import { dateKey, displayShort, pln, zl } from './dates';
 import { holidayName } from './holidays';
 import { isDogIncomplete } from './incomplete';
@@ -19,9 +19,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Doby pobytu: każde rozpoczęte 24 godziny od przyjazdu, z 2 godzinami na odbiór bez dopłaty. */
 export const stayDays = (s: { arrival: string; departure: string }) => Math.max(1, Math.ceil((Date.parse(s.departure) - Date.parse(s.arrival) - GRACE) / DAY));
 
-/** „W tym za święta: 105 zł (24.12, 25.12, 26.12)” – tylko gdy podana cena jest policzona według tej wyceny. */
-export const holidayNote = (q: Quote, total: number | null) =>
-  q.extra && total !== null && total === q.total ? `W tym za święta: ${zl(q.extra.amount)} (${q.extra.days.map(displayShort).join(', ')})` : null;
+/** „W tym za święta: 105 zł (24.12, 25.12, 26.12)” – tylko gdy podana cena (przed rabatem) jest policzona według tej wyceny. */
+export const holidayNote = (q: Quote, total: number | null, discounted = false) =>
+  q.extra && total !== null && total === q.total ? `${discounted ? 'W cenie przed rabatem' : 'W tym'} za święta: ${zl(q.extra.amount)} (${q.extra.days.map(displayShort).join(', ')})` : null;
 
 /**
  * Wycena pobytu (zasady z cennika hotelu):
@@ -77,5 +77,21 @@ export const parseAmount = (text: string): number | null => {
   const t = text.replace(/\s|zł/gi, '').replace(',', '.');
   return t ? (/^-?\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN) : null;
 };
+
+/** Rabat wpisany w formularzu: null = puste pole, NaN = nie da się odczytać albo nie ma sensu (0, ponad 100%). */
+export const parseDiscount = (type: Discount['type'], text: string): number | null => {
+  const n = parseAmount(type === 'percent' ? text.replace('%', '') : text);
+  return n === null || (n > 0 && (type === 'amount' || n <= 100)) ? n : NaN;
+};
+
+/** O ile złotych rabat obniża cenę; nigdy poniżej zera. */
+export const discountOf = (d: Discount, before: number) => Math.min(before, round2(d.type === 'percent' ? (before * d.value) / 100 : d.value));
+
+/** Cena po rabacie i rabat z zapamiętaną ceną przed nim. */
+export const applyDiscount = (before: number | null, d?: Discount): { total: number | null; discount?: Discount } =>
+  !d ? { total: before } : before === null ? { total: null, discount: { type: d.type, value: d.value } } : { total: round2(before - discountOf(d, before)), discount: { type: d.type, value: d.value, before } };
+
+/** „10%” albo „50 zł” */
+export const discountText = (d: Discount) => (d.type === 'percent' ? `${String(d.value).replace('.', ',')}%` : zl(d.value));
 
 export const depositFor = (total: number, percent: number) => round2((total * percent) / 100);

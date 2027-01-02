@@ -6,12 +6,13 @@ import { endOf, freeHour, freeKennels, kennelNumbers } from '../lib/booking';
 import { Care, CareKey, emptyCare, formatCare, hasCare, lastCare, parseCare } from '../lib/care';
 import { isValidDateKey, isValidTime, localDateKey, localTime, parseLocal, plusDays, today, zl } from '../lib/dates';
 import { isDogIncomplete, isOwnerIncomplete, splitDogNames } from '../lib/incomplete';
-import { holidayNote, parseAmount } from '../lib/pricing';
+import { applyDiscount, discountOf, holidayNote, parseAmount, parseDiscount } from '../lib/pricing';
 import { capitalize, plain, searchDogs } from '../lib/search';
-import { Dog, Size, sizeLabel, sizes } from '../lib/types';
+import { Discount, Dog, Size, sizeLabel, sizes } from '../lib/types';
 import { Button, Field, H2, Note, Row, st, Tap, Text, Tile, Warning } from '../ui/components';
+import { Icon } from '../ui/Icon';
 import { cardShadow, colors, weight } from '../ui/theme';
-import { CareInputs, dogInfo, keepsPrice, KennelPicker, stayPrice, TermField, useSaveStay } from './stayParts';
+import { CareInputs, dogInfo, fullPrice, keepsPrice, KennelPicker, stayPrice, TermField, useSaveStay } from './stayParts';
 
 export type StayPreset = { ownerId?: string; kennel?: number; date?: string; dogIds?: string[]; arrivalTime?: string; departureDate?: string; departureTime?: string; newDog?: string };
 
@@ -28,6 +29,9 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const [newDog, setNewDog] = useState<string | undefined>(preset.newDog?.trim() || undefined);
   const [newSizes, setNewSizes] = useState<(Size | null)[]>([]);
   const [ownText, setOwnText] = useState<string | null>(null);
+  const [discountOn, setDiscountOn] = useState(!!old?.discount);
+  const [discountType, setDiscountType] = useState<Discount['type']>(old?.discount?.type ?? 'percent');
+  const [discountValue, setDiscountValue] = useState(old?.discount ? String(old.discount.value).replace('.', ',') : '');
   const [from, setFrom] = useState(old ? localDateKey(old.arrival) : validDate(preset.date) ?? today());
   const [fromHour, setFromHour] = useState(() => (old ? localTime(old.arrival) : preset.arrivalTime || !preset.kennel ? validTime(preset.arrivalTime, '10:00') : freeHour(db, preset.kennel, from, '10:00')));
   const [to, setTo] = useState(old ? localDateKey(old.departure) : validDate(preset.departureDate) ?? plusDays(from, 2));
@@ -61,8 +65,13 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const price = stayPrice(db, { newDog, newSizes, dogIds, arrival, departure });
   const own = ownText === null ? null : parseAmount(ownText);
   const ownWrong = own !== null && !(own >= 0);
-  const listed = newDog === undefined && keepsPrice(old, { dogIds, arrival, departure }) ? old!.total : price.total;
-  const total = ownWrong ? null : own ?? listed;
+  const listed = newDog === undefined && keepsPrice(old, { dogIds, arrival, departure }) ? fullPrice(old!) : price.total;
+  const base = ownWrong ? null : own ?? listed;
+  const value = discountOn ? parseDiscount(discountType, discountValue) : null;
+  const discount: Discount | undefined = value !== null && value > 0 ? { type: discountType, value } : undefined;
+  const tooMuch = !!discount && discount.type === 'amount' && base !== null && discount.value > base;
+  const discountWrong = discountOn && (!discount || tooMuch);
+  const { total } = discountWrong ? { total: null } : applyDiscount(base, discount);
   const wrongOrder = !!arrival && !!departure && departure <= arrival;
 
   const pickDogs = (ids: string[]) => {
@@ -71,10 +80,10 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   };
   // ten sam pies nie może być w dwóch miejscach naraz – ostrzegamy, ale nie blokujemy
   const twice = arrival && departure ? dogs.filter(d => db.bookings.some(b => b.id !== bookingId && b.status !== 'cancelled' && b.dogIds.includes(d.id) && b.arrival < departure && endOf(b) > arrival)).map(d => d.name) : [];
-  const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : ownWrong ? 'Popraw cenę' : total === null && !price.pending ? 'Popraw pobyt' : '';
+  const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : ownWrong ? 'Popraw cenę' : discountWrong ? (value === null ? 'Wpisz rabat' : 'Popraw rabat') : total === null && !price.pending ? 'Popraw pobyt' : '';
 
   return {
-    db, old, names, added, newSizes, siblings, query, setQuery, dogs, newDog, owner, hasDog, from, fromHour, to, toHour, kennel, chosen, free, care, price, listed, total, ownText, setOwnText, ownWrong, wrongOrder, saving, block, preset, twice,
+    db, old, names, added, newSizes, siblings, query, setQuery, dogs, newDog, owner, hasDog, from, fromHour, to, toHour, kennel, chosen, free, care, price, listed, total, ownText, setOwnText, ownWrong, base, discount, discountOn, setDiscountOn, discountType, setDiscountType, discountValue, setDiscountValue, discountWrong, discountEmpty: value === null, tooMuch, wrongOrder, saving, block, preset, twice,
     pickDogs,
     addNew: (name: string) => { setDogIds([]); setNewDog(name); setNewSizes([]); setQuery(''); if (!careTouched) setCare(emptyCare()); },
     /** Drugi pies tego samego właściciela: znany z kartoteki albo zupełnie nowy. */
@@ -92,7 +101,7 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
     setTo, setFromHour, setToHour, setKennel,
     setCare: (key: CareKey, text: string) => { setCareTouched(true); setCare(c => ({ ...c, [key]: text })); },
     submit: async () => {
-      const id = await save({ newDog, newSizes, ownerId, dogIds, ownTotal: own, kennel, arrival, departure, notes: formatCare(care) }, old);
+      const id = await save({ newDog, newSizes, ownerId, dogIds, ownTotal: own, discount, kennel, arrival, departure, notes: formatCare(care) }, old);
       if (id) onSaved(id);
     },
   };
@@ -101,14 +110,14 @@ export type StayFormState = ReturnType<typeof useStayForm>;
 
 /** Cena i przycisk zapisu – na telefonie przypięte do dołu ekranu. */
 export function StaySave({ f }: { f: StayFormState }) {
-  const extra = f.hasDog ? holidayNote(f.price, f.total) : null;
+  const extra = f.hasDog ? holidayNote(f.price, f.base, !!f.discount) : null;
   return (
     <View style={{ gap: 10 }}>
       {extra ? <Text style={{ fontSize: 18, lineHeight: 24, color: colors.ink }}>{extra}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View>
           <Text style={{ fontSize: 17, lineHeight: 22, color: colors.muted }}>Cena</Text>
-          <Text style={{ fontSize: 24, lineHeight: 29, fontWeight: weight.bold, color: colors.ink }}>{!f.hasDog ? '–' : f.total === null ? (f.ownWrong ? '–' : 'później') : zl(f.total)}</Text>
+          <Text style={{ fontSize: 24, lineHeight: 29, fontWeight: weight.bold, color: colors.ink }}>{!f.hasDog ? '–' : f.total === null ? (f.ownWrong || f.discountWrong ? '–' : 'później') : zl(f.total)}</Text>
         </View>
         <Button size="big" title={f.saving ? 'Zapisuję…' : f.block || (f.old ? 'Zapisz zmiany' : 'Zapisz pobyt')} disabled={f.saving || !!f.block} onPress={f.submit} style={{ flex: 1 }} />
       </View>
@@ -196,7 +205,7 @@ export function StayFields({ f }: { f: StayFormState }) {
         {f.chosen !== null && f.chosen !== f.kennel && f.kennel && !f.wrongOrder ? <Warning>Boks {f.chosen} jest wtedy zajęty. Wybrano wolny boks {f.kennel}.</Warning> : null}
         {!f.kennel && !f.wrongOrder ? <Warning>W tym terminie nie ma wolnego boksu. Zmień dni.</Warning> : null}
       </View>
-      {f.hasDog && f.total === null && !f.ownWrong && !f.price.pending && !f.wrongOrder ? f.price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
+      {f.hasDog && f.base === null && !f.ownWrong && !f.price.pending && !f.wrongOrder ? f.price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
 
       <View style={{ gap: 14 }}>
         <View style={{ paddingHorizontal: 4 }}>
@@ -219,7 +228,36 @@ export function StayFields({ f }: { f: StayFormState }) {
               <Button kind="secondary" title="Zostaw wyliczoną cenę" onPress={() => f.setOwnText(null)} />
             </>
           )}
+          <DiscountFields f={f} />
         </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Pole „Rabat”; po zaznaczeniu wybór: procent albo kwota. */
+function DiscountFields({ f }: { f: StayFormState }) {
+  const percent = f.discountType === 'percent';
+  return (
+    <View style={{ gap: 12 }}>
+      <Tap onPress={() => f.setDiscountOn(!f.discountOn)} label="Rabat" selected={f.discountOn} bg={colors.white} hover={colors.softHover} style={{ minHeight: 60, paddingHorizontal: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 14, boxShadow: cardShadow }}>
+        <View style={{ width: 32, height: 32, borderRadius: 9, borderWidth: 2, borderColor: colors.green, backgroundColor: f.discountOn ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+          {f.discountOn ? <Icon name="check" size={24} color={colors.white} /> : null}
+        </View>
+        <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: weight.medium, color: colors.ink }}>Rabat</Text>
+      </Tap>
+      {f.discountOn ? (
+        <>
+          <Row>
+            <Tile label="Procent (%)" active={percent} onPress={() => f.setDiscountType('percent')} style={{ flex: 1 }} />
+            <Tile label="Kwota (zł)" active={!percent} onPress={() => f.setDiscountType('amount')} style={{ flex: 1 }} />
+          </Row>
+          <Field strong label={percent ? 'Ile procent rabatu?' : 'Ile złotych rabatu?'} value={f.discountValue} onChange={f.setDiscountValue} keyboardType="decimal-pad" />
+          {f.tooMuch ? <Warning>Rabat jest większy niż cena pobytu ({zl(f.base!)}).</Warning>
+            : f.discountWrong && !f.discountEmpty ? <Warning>{percent ? 'Wpisz liczbę od 1 do 100, np. 10.' : 'Wpisz samą kwotę, np. 50.'}</Warning>
+            : f.discount && f.base !== null ? <Note>{`${zl(f.base)} − ${zl(discountOf(f.discount, f.base))} rabatu = ${zl(f.total!)}`}</Note>
+            : f.discount && f.price.pending ? <Note>Rabat odejmie się, gdy policzy się cena.</Note> : null}
+        </>
       ) : null}
     </View>
   );

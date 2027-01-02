@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { Booking, BookingStatus, DB, Dog, Owner, Settings, uid } from './lib/types';
+import { withKennel } from './lib/booking';
 import { demoDb, emptyDb, LEGACY_KEYS, migrate, STORAGE_KEY } from './lib/data';
 import { nextDogColor } from './lib/colors';
 import { isStaff, loadAll, remote, remoteEnabled, subscribeChanges, supabase } from './backend/supabase';
@@ -25,6 +26,8 @@ type Store = {
   /** tylko cofnięcie pobytu dodanego przed chwilą; zwykłe pobyty się anuluje */
   deleteBooking: (id: string) => Promise<boolean>;
   setStatus: (id: string, status: BookingStatus) => Promise<boolean>;
+  /** Przeniesienie psa do innego boksu; boks pierwotny zostaje zapamiętany. */
+  moveKennel: (id: string, kennel: number) => Promise<boolean>;
   addPayment: (id: string, amount: number) => Promise<boolean>;
   updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
   replaceAll: (db: DB) => Promise<boolean>;
@@ -194,13 +197,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [commit]);
 
   const saveBooking = useCallback((b: Booking) => commit(() => remote.saveBooking(b), p => ({
-    ...p, bookings: p.bookings.some(x => x.id === b.id) ? p.bookings.map(x => (x.id === b.id ? b : x)) : [...p.bookings, b],
+    ...p, bookings: p.bookings.some(x => x.id === b.id) ? p.bookings.map(x => (x.id === b.id ? { ...b, originalKennel: withKennel(x, b.kennel).originalKennel } : x)) : [...p.bookings, b],
   })), [commit]);
 
   const deleteBooking = useCallback((id: string) => commit(() => remote.deleteBooking(id), p => ({ ...p, bookings: p.bookings.filter(b => b.id !== id) })), [commit]);
 
   const setStatus = useCallback((id: string, status: BookingStatus) => commit(() => remote.setStatus(id, status), p => ({
     ...p, bookings: p.bookings.map(b => (b.id === id ? { ...b, status, pickedUpAt: status === 'checked_out' ? new Date().toISOString() : undefined } : b)),
+  })), [commit]);
+
+  const moveKennel = useCallback((id: string, kennel: number) => commit(() => remote.moveKennel(id, kennel), p => ({
+    ...p, bookings: p.bookings.map(b => (b.id === id ? withKennel(b, kennel) : b)),
   })), [commit]);
 
   const addPayment = useCallback(async (id: string, amount: number) => {
@@ -225,8 +232,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<Store>(
-    () => ({ db, mode, userEmail: email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, readLocalData: readLocal, markLocalDataMoved }),
-    [db, mode, email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, markLocalDataMoved],
+    () => ({ db, mode, userEmail: email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, moveKennel, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, readLocalData: readLocal, markLocalDataMoved }),
+    [db, mode, email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, moveKennel, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, markLocalDataMoved],
   );
 
   if (phase === 'loading') return <Spinner />;

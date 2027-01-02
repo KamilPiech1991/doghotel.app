@@ -12,7 +12,7 @@ Na jednej prywatnej stronie potrzebne są dwie bazy. Nazwy kolumn muszą być do
 
 - **Psy:** Imię (tytuł), Właściciel (tekst), Telefon (telefon), Wielkość (wybór), Rasa, Waga, Uwagi (tekst),
   Do uzupełnienia (pole wyboru), Nr w aplikacji (tekst).
-- **Pobyty:** Pies (tytuł), Termin (data), Boks (liczba), Status (wybór), Cena, Wpłacono, Do zapłaty (liczby), Właściciel (tekst),
+- **Pobyty:** Pies (tytuł), Termin (data), Boks, Boks pierwotny (liczby), Status (wybór), Rabat (tekst), Cena, Wpłacono, Do zapłaty (liczby), Właściciel (tekst),
   Telefon (telefon), Karmienie, Leki, Informacje od właściciela (tekst), Odebrano (data), Dodane przez (tekst),
   Karta psa (relacja do bazy Psy), Nr w aplikacji (tekst).
 
@@ -31,7 +31,7 @@ Kolumny „Nr w aplikacji” nie zmieniaj ani nie usuwaj: po niej wpisy są rozp
    [`supabase/functions/notion/index.ts`](../supabase/functions/notion/index.ts). W ustawieniach funkcji wyłącz **Verify JWT**
    (funkcja sama sprawdza klucz, który zna tylko baza).
 2. **Edge Functions → Secrets**: dodaj `NOTION_TOKEN` i wklej token.
-3. **SQL Editor**: uruchom całość [`supabase/notion.sql`](../supabase/notion.sql).
+3. **SQL Editor**: uruchom całość [`supabase/boks-i-rabat.sql`](../supabase/boks-i-rabat.sql), a potem [`supabase/notion.sql`](../supabase/notion.sql).
 4. Wskaż bazy (numer „data source”: w Notion menu bazy → **Manage data sources** → **Copy data source ID**) i wyślij wszystko pierwszy raz:
 
 ```sql

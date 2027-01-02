@@ -3,17 +3,17 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../store';
-import { dogNamesAnd, isKennelFree } from '../lib/booking';
+import { dogNamesAnd, freeKennels, isKennelFree, kennelNumbers, stayStarted } from '../lib/booking';
 import { Care, formatCare, parseCare } from '../lib/care';
 import { displayDate, displayMoment, localDateKey, today, zl } from '../lib/dates';
 import { bookingNeedsData, isOwnerIncomplete } from '../lib/incomplete';
-import { depositFor, holidayNote, parseAmount, PENDING_PRICE } from '../lib/pricing';
+import { applyDiscount, depositFor, discountOf, discountText, holidayNote, parseAmount, PENDING_PRICE } from '../lib/pricing';
 import { dueOf } from '../lib/report';
 import { Booking, BookingStatus, statusLabel } from '../lib/types';
 import { confirm, notify } from '../ui/dialog';
 import { Button, CallButton, Facts, Field, H2, KennelBadge, Note, Panel, Row, Text } from '../ui/components';
 import { colors, weight } from '../ui/theme';
-import { CareInputs, CareView, stayPrice } from './stayParts';
+import { CareInputs, CareView, fullPrice, KennelPicker, stayPrice } from './stayParts';
 
 /** Najważniejszy następny krok: potwierdzenie przyjazdu albo odbioru. */
 export function StayAction({ b }: { b: Booking }) {
@@ -24,19 +24,21 @@ export function StayAction({ b }: { b: Booking }) {
 }
 
 export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean; onClose?: () => void }) {
-  const { db, setStatus, addPayment, saveBooking } = useStore();
+  const { db, setStatus, moveKennel, addPayment, saveBooking } = useStore();
   const [amount, setAmount] = useState<string | null>(null);
   const [newPrice, setNewPrice] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
   const [draft, setDraft] = useState<Care | null>(null);
   const [saving, setSaving] = useState(false);
   const owner = db.owners.find(o => o.id === b.ownerId);
   const names = dogNamesAnd(db, b);
   const due = dueOf(b);
   const price = stayPrice(db, b);
-  const extra = holidayNote(price, b.total);
+  const before = fullPrice(b);
+  const extra = holidayNote(price, before, !!b.discount);
   // cena zapisana może być inna niż w cenniku: wpisana ręcznie albo sprzed zmiany zasad; dawno zakończonych pobytów nie porównujemy
   const current = b.status !== 'cancelled' && (b.status !== 'checked_out' || localDateKey(b.departure) >= today());
-  const listed = current && price.total !== null && price.total !== b.total ? price.total : null;
+  const listed = current && price.total !== null && applyDiscount(price.total, b.discount).total !== b.total ? price.total : null;
   const listedNote = listed === null ? null : [`Według cennika: ${zl(listed)}`, holidayNote(price, listed)].filter(Boolean).join('. ');
   const care = parseCare(b.notes);
   const known = owner && !isOwnerIncomplete(owner);
@@ -54,15 +56,22 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
     if (await confirm(n > 0 ? 'Zapisać wpłatę?' : 'Zapisać zwrot?', zl(Math.abs(n)), 'Zapisz')) if (await addPayment(b.id, n)) setAmount(null);
   };
 
+  const move = async (kennel: number) => {
+    if (!(await confirm(`Przenieść do boksu ${kennel}?`, `${names}: teraz boks ${b.kennel}, będzie boks ${kennel}.`, 'Przenieś'))) return;
+    setSaving(true);
+    if (await moveKennel(b.id, kennel)) setMoving(false);
+    setSaving(false);
+  };
+
   const savePrice = async () => {
     const n = parseAmount(newPrice ?? '');
     if (n === null || !(n >= 0)) return notify('Wpisz cenę pobytu', 'Sama kwota, np. 320 albo 320,50.');
     if (n === b.total) return setNewPrice(null);
-    if (!(await confirm('Zmienić cenę pobytu?', b.total === null ? `${names}: ${zl(n)}.` : `${names}: było ${zl(b.total)}, będzie ${zl(n)}.`, 'Zmień cenę'))) return;
+    if (!(await confirm('Zmienić cenę pobytu?', b.total === null ? `${names}: ${zl(n)}.` : `${names}: było ${zl(b.total)}, będzie ${zl(n)}.${b.discount ? ` Rabat ${discountText(b.discount)} zostanie usunięty.` : ''}`, 'Zmień cenę'))) return;
     setSaving(true);
     // wpłaconej już zaliczki nie zmieniamy
     const paidDeposit = b.total !== null && b.paid >= b.deposit;
-    if (await saveBooking({ ...b, total: n, deposit: paidDeposit ? b.deposit : depositFor(n, db.settings.depositPercent) })) setNewPrice(null);
+    if (await saveBooking({ ...b, total: n, discount: undefined, deposit: paidDeposit ? b.deposit : depositFor(n, db.settings.depositPercent) })) setNewPrice(null);
     setSaving(false);
   };
 
@@ -101,6 +110,9 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
           b.status === 'checked_out' && !!b.pickedUpAt && ['Odebrany', displayMoment(b.pickedUpAt)],
           ['Klient', known ? owner.name : 'do uzupełnienia'],
           ['Telefon', owner?.phone || 'brak'],
+          !!b.originalKennel && ['Boks', `${b.kennel}, na początku ${b.originalKennel}`],
+          !!b.discount && before !== null && ['Bez rabatu', zl(before)],
+          !!b.discount && ['Rabat', b.discount.type === 'percent' && before !== null ? `${discountText(b.discount)}, czyli ${zl(discountOf(b.discount, before))}` : discountText(b.discount)],
           ['Cena', b.total === null ? PENDING_PRICE : zl(b.total)],
           ['Wpłacono', zl(b.paid)],
           due > 0 && ['Do zapłaty', zl(due)],
@@ -128,6 +140,12 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
             {b.status !== 'checked_out' ? <Button kind="secondary" title="Zmień pobyt" onPress={() => router.push(`/pobyt/${b.id}/edytuj`)} style={{ flex: 1 }} /> : null}
             <Button kind="secondary" title={amount === null ? 'Dodaj wpłatę' : 'Zamknij wpłatę'} onPress={() => setAmount(amount === null ? '' : null)} style={{ flex: 1 }} />
           </Row>
+          {b.status !== 'checked_out' && stayStarted(b) ? <Button kind="secondary" title={moving ? 'Zamknij zmianę boksu' : 'Zmień boks'} onPress={() => setMoving(!moving)} /> : null}
+          {moving && b.status !== 'checked_out' ? (
+            <Panel style={panel ? { backgroundColor: colors.soft, boxShadow: undefined } : undefined}>
+              <KennelPicker label="Do którego boksu przenieść?" hint="Przekreślone są zajęte w terminie tego pobytu. Jeśli pies już z nich wyjechał, najpierw potwierdź jego odbiór." value={b.kennel} free={freeKennels(db, b.arrival, b.departure, b.id)} all={kennelNumbers(db)} onChange={k => { if (k !== b.kennel && !saving) move(k); }} />
+            </Panel>
+          ) : null}
           <Button kind="secondary" title={newPrice === null ? 'Zmień cenę' : 'Zamknij zmianę ceny'} onPress={() => setNewPrice(newPrice !== null ? null : b.total === null ? '' : String(b.total).replace('.', ','))} />
           {newPrice !== null ? (
             <Panel style={panel ? { backgroundColor: colors.soft, boxShadow: undefined } : undefined}>
