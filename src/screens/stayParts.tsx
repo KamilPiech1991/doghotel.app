@@ -156,7 +156,7 @@ export function TermField({ title, date, hour, onDate, onHour, min }: { title: s
   );
 }
 
-/** Dziewięć boksów; zajęte w wybranym terminie są przekreślone. */
+/** Wszystkie boksy; zajęte w wybranym terminie są przekreślone. */
 export function KennelPicker({ value, free, all, onChange, label = 'Boks', hint = 'Przekreślone są zajęte w tym terminie.' }: { value: number | null; free: number[]; all: number[]; onChange: (k: number) => void; label?: string; hint?: string }) {
   return (
     <View style={{ gap: 7 }}>
