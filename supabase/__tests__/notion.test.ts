@@ -93,6 +93,7 @@ beforeAll(async () => {
   `);
   await pg.exec(read('supabase/migrations/20261116000000_init.sql'));
   await pg.exec(read('supabase/autor-i-zdjecia.sql').replace(/create extension[^;]*;/g, ''));
+  await pg.exec(read('supabase/boks-i-rabat.sql'));
   await pg.exec(`insert into staff (email) values ('${ANNA}')`);
   await anna('select public.replace_all($1) as r', [source]);
   await pg.exec(sql);
@@ -126,6 +127,14 @@ describe('kopia w Notion', () => {
     await run();
     expect(pages.length).toBe(before[1]);
     expect(plain(byId(b.id)[0].properties['Karmienie'])).toBe('2x dziennie');
+  });
+
+  it('przeniesienie do innego boksu i rabat trafiają do Notion', async () => {
+    const b = source.bookings.find(x => x.status === 'checked_in')!;
+    await anna(`update public.bookings set kennel = 9, discount = '{"type":"amount","value":50,"before":400}' where id = $1 returning id as r`, [b.id]);
+    await run();
+    const p = byId(b.id)[0].properties;
+    expect([p['Boks'].number, p['Boks pierwotny'].number, plain(p['Rabat'])]).toEqual([9, b.kennel, '50 zł']);
   });
 
   it('zmiana właściciela poprawia jego psy i pobyty', async () => {
@@ -264,10 +273,13 @@ describe('treść wpisów', () => {
   });
 
   it('kwoty, godziny i długie uwagi', () => {
-    const s = { psy: [{ imie: 'A', strona: null }, { imie: 'B', strona: 'b' }, { imie: 'C', strona: null }], od: '2026-12-28T18:00:00', do: '2026-12-30T10:00:00', odebrano: null, boks: 3, status: 'checked_in', cena: 300, wplacono: 100.5, wlasciciel: 'O', telefon: '1', uwagi: 'x'.repeat(4000), dodane_przez: null };
+    const s = { psy: [{ imie: 'A', strona: null }, { imie: 'B', strona: 'b' }, { imie: 'C', strona: null }], od: '2026-12-28T18:00:00', do: '2026-12-30T10:00:00', odebrano: null, boks: 3, boks_pierwotny: 7, rabat: { type: 'percent', value: 12.5 }, status: 'checked_in', cena: 300, wplacono: 100.5, wlasciciel: 'O', telefon: '1', uwagi: 'x'.repeat(4000), dodane_przez: null };
     const p = stayProps('s', s) as any;
     expect(plain(p['Pies'])).toBe('A, B i C');
     expect(p['Termin'].date).toEqual({ start: s.od, end: s.do, time_zone: 'Europe/Warsaw' });
+    expect([p['Boks'].number, p['Boks pierwotny'].number, plain(p['Rabat'])]).toEqual([3, 7, '12,5%']);
+    const q = stayProps('s', { ...s, boks_pierwotny: null, rabat: null }) as any;
+    expect([q['Boks pierwotny'].number, q['Rabat'].rich_text]).toEqual([3, []]);
     expect(p['Odebrano']).toEqual({ date: null });
     expect(p['Do zapłaty'].number).toBe(199.5);
     expect(p['Status'].select.name).toBe('Na miejscu');

@@ -8,8 +8,8 @@ import { nextDogColor, kennelColor } from '../lib/colors';
 import { displayDay, displayMid, plusDays, today, weekStart } from '../lib/dates';
 import { monthLabel, monthOf, plusMonths } from '../lib/history';
 import { dogSizeText, isDogIncomplete, placeholderDogNotes, placeholderOwnerName, splitDogNames } from '../lib/incomplete';
-import { depositFor, Quote, quote } from '../lib/pricing';
-import { Booking, DB, Dog, Owner, Size, uid } from '../lib/types';
+import { applyDiscount, depositFor, Quote, quote } from '../lib/pricing';
+import { Booking, DB, Discount, Dog, Owner, Size, uid } from '../lib/types';
 import { notify } from '../ui/dialog';
 import { ArrowButton, Field, HourSelect, st, Tap, Text } from '../ui/components';
 import { cardShadow, colors, weight } from '../ui/theme';
@@ -22,6 +22,8 @@ export type StayInput = {
   newSizes?: (Size | null)[];
   /** Cena wpisana ręcznie zamiast wyliczonej z cennika. */
   ownTotal?: number | null;
+  /** Rabat od ceny z cennika albo własnej. */
+  discount?: Discount;
 };
 
 const newDogDrafts = (s: Pick<StayInput, 'newDog' | 'newSizes'>): Omit<Dog, 'id' | 'ownerId'>[] =>
@@ -39,6 +41,9 @@ export const stayPrice = (db: DB, s: Pick<StayInput, 'dogIds' | 'arrival' | 'dep
 /** Zmiana samego boksu albo opieki nie przelicza ceny ustalonej wcześniej (np. po starym cenniku). */
 export const keepsPrice = (old: Booking | undefined, s: Pick<StayInput, 'dogIds' | 'arrival' | 'departure'>): old is Booking & { total: number } =>
   !!old && old.total !== null && old.arrival === s.arrival && old.departure === s.departure && old.dogIds.length === s.dogIds.length && old.dogIds.every(id => s.dogIds.includes(id));
+
+/** Cena pobytu przed rabatem. */
+export const fullPrice = (b: Booking) => b.discount?.before ?? b.total;
 
 export const dogInfo = (d: Dog) => [dogSizeText(d).toLowerCase(), d.weight ? `${d.weight} kg` : '', d.breed ?? ''].filter(Boolean).join(', ');
 
@@ -68,11 +73,11 @@ export function useSaveStay() {
     const own = s.ownTotal ?? null;
     if (own === null && !samePrice && price.total === null && !price.pending) return stop('Nie mogę policzyć ceny', price.missing.join('\n'));
 
-    const total = own ?? (samePrice ? old.total : price.total);
+    const { total, discount } = applyDiscount(own ?? (samePrice ? fullPrice(old) : price.total), s.discount);
     const b: Booking = {
       id: old?.id ?? uid(), ownerId, dogIds, kennel: s.kennel!, arrival: s.arrival!, departure: s.departure!,
       status: old?.status ?? 'reserved',
-      total,
+      total, discount,
       deposit: samePrice && total === old.total ? old.deposit : total === null ? 0 : depositFor(total, db.settings.depositPercent),
       paid: old?.paid ?? 0, notes: s.notes?.trim() || undefined, createdAt: old?.createdAt ?? new Date().toISOString(), createdBy: old?.createdBy, pickedUpAt: old?.pickedUpAt,
     };
@@ -152,10 +157,10 @@ export function TermField({ title, date, hour, onDate, onHour, min }: { title: s
 }
 
 /** Dziewięć boksów; zajęte w wybranym terminie są przekreślone. */
-export function KennelPicker({ value, free, all, onChange }: { value: number | null; free: number[]; all: number[]; onChange: (k: number) => void }) {
+export function KennelPicker({ value, free, all, onChange, label = 'Boks', hint = 'Przekreślone są zajęte w tym terminie.' }: { value: number | null; free: number[]; all: number[]; onChange: (k: number) => void; label?: string; hint?: string }) {
   return (
     <View style={{ gap: 7 }}>
-      <Text style={st.label}>Boks</Text>
+      <Text style={st.label}>{label}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 }}>
         {all.map(k => {
           const taken = !free.includes(k);
@@ -169,7 +174,7 @@ export function KennelPicker({ value, free, all, onChange }: { value: number | n
           );
         })}
       </View>
-      <Text style={st.hint}>Przekreślone są zajęte w tym terminie.</Text>
+      <Text style={st.hint}>{hint}</Text>
     </View>
   );
 }

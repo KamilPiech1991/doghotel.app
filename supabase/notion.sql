@@ -1,4 +1,5 @@
 -- Psotelgracja – kopia psów i pobytów w Notion, od razu po każdym zapisie w aplikacji.
+-- Wymaga wcześniejszego uruchomienia autor-i-zdjecia.sql i boks-i-rabat.sql.
 -- Najpierw wgraj funkcję „notion” (supabase/functions/notion/index.ts) i dodaj jej sekret NOTION_TOKEN, potem:
 -- Supabase: SQL Editor → New query → wklej całość → Run. Skrypt można uruchomić ponownie; danych hotelu nie zmienia.
 -- Na koniec wskaż bazy w Notion (numery „data source”):
@@ -136,7 +137,7 @@ as $$
           'od', to_char(b.arrival at time zone 'Europe/Warsaw', 'YYYY-MM-DD"T"HH24:MI:SS'),
           'do', to_char(b.departure at time zone 'Europe/Warsaw', 'YYYY-MM-DD"T"HH24:MI:SS'),
           'odebrano', to_char(b.picked_up_at at time zone 'Europe/Warsaw', 'YYYY-MM-DD"T"HH24:MI:SS'),
-          'boks', b.kennel, 'status', b.status, 'cena', b.total, 'wplacono', b.paid,
+          'boks', b.kennel, 'boks_pierwotny', b.original_kennel, 'rabat', b.discount, 'status', b.status, 'cena', b.total, 'wplacono', b.paid,
           'wlasciciel', o.name, 'telefon', o.phone, 'uwagi', b.notes, 'dodane_przez', b.created_by)
         from public.bookings b join public.owners o on o.id = b.owner_id where b.id = s.id)
     end) order by s.id), '[]')

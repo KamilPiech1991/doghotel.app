@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useStore } from '../store';
 import { incompleteList, isDogIncomplete, isOwnerIncomplete, placeholderDogNotes } from '../lib/incomplete';
 import { zl } from '../lib/dates';
-import { depositFor, quote } from '../lib/pricing';
+import { applyDiscount, depositFor, quote } from '../lib/pricing';
 import { Dog, Owner, Size, sizeLabel, sizes } from '../lib/types';
 import { normalize } from '../lib/voice';
 import { notify } from '../ui/dialog';
@@ -51,10 +51,10 @@ export function CompleteData({ ownerId }: { ownerId: string }) {
     let total = 0;
     for (const b of db.bookings.filter(x => x.dogIds.some(id => dogs.some(d => d.id === id)))) {
       if (!ok) break;
-      const price = b.total ?? quote(db.settings, all.filter(d => b.dogIds.includes(d.id)), b.arrival, b.departure).total;
+      const { total: price, discount } = b.total !== null ? b : applyDiscount(quote(db.settings, all.filter(d => b.dogIds.includes(d.id)), b.arrival, b.departure).total, b.discount);
       const priced = b.total === null && price !== null;
       if (priced && b.status !== 'cancelled') total += price;
-      if (priced || b.ownerId !== target.id) ok = await saveBooking({ ...b, ownerId: target.id, total: price, deposit: priced ? depositFor(price, db.settings.depositPercent) : b.deposit });
+      if (priced || b.ownerId !== target.id) ok = await saveBooking({ ...b, ownerId: target.id, total: price, discount, deposit: priced ? depositFor(price, db.settings.depositPercent) : b.deposit });
     }
     // pies trafił do istniejącego klienta – karta zastępcza nie jest już potrzebna
     if (ok && target.id !== owner.id) ok = await deleteOwner(owner.id);

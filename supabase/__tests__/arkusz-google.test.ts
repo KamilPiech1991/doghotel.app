@@ -197,7 +197,7 @@ describe('skrypt arkusza', () => {
     const tabs = g.api.zbudujTabele(await exportWith(code)) as { wiersze: unknown[][]; formaty: string[] }[];
     const norm = (v: unknown) => (v instanceof Date ? v.toLocaleDateString('pl') : String(v ?? '').trim());
     const excelStays = buildClientExport(source)[2].data.slice(1).map(r => (r as { value: unknown }[]).map(c => norm(c.value)));
-    expect(tabs[2].wiersze.slice(1).map(r => r.slice(11).map(norm)).sort()).toEqual(excelStays.map(r => r.slice(12)).sort());
+    expect(tabs[2].wiersze.slice(1).map(r => r.slice(11).map(norm)).sort()).toEqual(excelStays.map(r => r.slice(12, 16)).sort());
     buildClientExport(source).slice(0, 2).forEach((sheet, i) => {
       const excel = sheet.data.map(r => (r as { value: unknown }[]).map(c => (c.value instanceof Date ? new Date(c.value.toISOString().slice(0, 10) + 'T12:00') : c.value)));
       expect(tabs[i].wiersze.map(r => r.map(norm))).toEqual(excel.map(r => r.map(norm)));

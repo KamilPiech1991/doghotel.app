@@ -73,6 +73,7 @@ export const remote = {
   saveBooking: async (b: Booking) => { check(await sb().from('bookings').upsert(bookingToRow(b))); },
   deleteBooking: async (id: string) => { check(await sb().from('bookings').delete().eq('id', id)); },
   setStatus: async (id: string, status: Booking['status']) => { check(await sb().from('bookings').update({ status }).eq('id', id)); },
+  moveKennel: async (id: string, kennel: number) => { check(await sb().from('bookings').update({ kennel }).eq('id', id)); },
   addPayment: async (id: string, amount: number): Promise<number> =>
     Number(check(await sb().rpc('add_payment', { p_booking_id: id, p_amount: amount }))),
   updateSettings: async (patch: Partial<Settings>) => { check(await sb().from('settings').update(settingsToRow(patch)).eq('id', 1)); },

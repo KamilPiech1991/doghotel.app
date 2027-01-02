@@ -10,7 +10,7 @@ declare const EdgeRuntime: any;
 type Json = Record<string, unknown>;
 type Dog = { imie: string; wlasciciel: string; telefon: string; wielkosc: string; rasa: string | null; waga: string | null; uwagi: string | null };
 type Stay = {
-  psy: { imie: string; strona: string | null }[]; od: string; do: string; odebrano: string | null; boks: number; status: string;
+  psy: { imie: string; strona: string | null }[]; od: string; do: string; odebrano: string | null; boks: number; boks_pierwotny: number | null; rabat: { type: string; value: number } | null; status: string;
   cena: number | null; wplacono: number; wlasciciel: string; telefon: string; uwagi: string | null; dodane_przez: string | null;
 };
 type Item = { id: string; wersja: number; strona: string | null; usuniety: boolean } & ({ rodzaj: 'pies'; dane: Dog | null } | { rodzaj: 'pobyt'; dane: Stay | null });
@@ -60,7 +60,8 @@ export function dogProps(id: string, d: Dog): Json {
 export function stayProps(id: string, s: Stay): Json {
   const care = careParts(s.uwagi);
   return {
-    'Pies': title(s.psy.map(p => p.imie).join(', ').replace(/, ([^,]*)$/, ' i $1')), 'Termin': date(s.od, s.do), 'Boks': { number: s.boks },
+    'Pies': title(s.psy.map(p => p.imie).join(', ').replace(/, ([^,]*)$/, ' i $1')), 'Termin': date(s.od, s.do), 'Boks': { number: s.boks }, 'Boks pierwotny': { number: s.boks_pierwotny ?? s.boks },
+    'Rabat': text(s.rabat && `${String(s.rabat.value).replace('.', ',')}${s.rabat.type === 'percent' ? '%' : ' zł'}`),
     'Status': select(statuses[s.status]), 'Cena': { number: s.cena }, 'Wpłacono': { number: s.wplacono },
     'Do zapłaty': { number: s.cena === null || s.status === 'cancelled' ? null : Math.max(0, Math.round((s.cena - s.wplacono) * 100) / 100) },
     'Właściciel': owner(s.wlasciciel), 'Telefon': phone(s.telefon), 'Karmienie': text(care.food), 'Leki': text(care.meds),

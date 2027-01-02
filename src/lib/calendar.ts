@@ -10,7 +10,7 @@ export type Bar = { booking: Booking; /** w połówkach dnia od początku siatki
 
 export function kennelBars(db: DB, kennel: number, days: string[]): Bar[] {
   const max = days.length * 2;
-  return db.bookings
+  const bars = db.bookings
     .filter(b => b.kennel === kennel && b.status !== 'cancelled')
     .map(booking => {
       const a = diff(localDateKey(booking.arrival), days[0]) * 2 + 1;
@@ -20,6 +20,8 @@ export function kennelBars(db: DB, kennel: number, days: string[]): Bar[] {
     })
     .filter(b => b.to > b.from)
     .sort((x, y) => x.from - y.from);
+  // pies przeniesiony tu w trakcie pobytu nie zasłania poprzedniego, który już wyjechał
+  return bars.map(b => (b.booking.originalKennel ? { ...b, from: Math.max(b.from, ...bars.filter(o => o.booking.status === 'checked_out' && o.to < b.to).map(o => o.to)) } : b));
 }
 
 export const freeOnDay = (db: DB, day: string) => db.settings.kennelCount - busyKennelsOn(db, day).size;

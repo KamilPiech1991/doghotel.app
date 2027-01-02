@@ -4,6 +4,7 @@ import { isDogIncomplete } from './incomplete';
 import { DB, sizeLabel, statusLabel } from './types';
 import { localDateKey, localTime } from './dates';
 import { parseCare } from './care';
+import { discountText } from './pricing';
 
 export type ExportSheet = { sheet: string; data: SheetData; columns: { width: number }[]; stickyRowsCount: number };
 
@@ -57,7 +58,7 @@ export function buildClientExport(db: DB): ExportSheet[] {
   ];
 
   const stayRows: SheetData = [
-    head(['Przyjazd', 'Godzina', 'Odbiór', 'Godzina', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Karmienie', 'Leki', 'Informacje od właściciela', 'Dodane przez']),
+    head(['Przyjazd', 'Godzina', 'Odbiór', 'Godzina', 'Boks', 'Psy', 'Klient', 'Telefon', 'Status', 'Cena (zł)', 'Wpłacono (zł)', 'Do zapłaty (zł)', 'Karmienie', 'Leki', 'Informacje od właściciela', 'Dodane przez', 'Boks pierwotny', 'Rabat', 'Cena bez rabatu (zł)']),
     ...[...db.bookings].sort((a, b) => b.arrival.localeCompare(a.arrival)).map(b => {
       const o = db.owners.find(x => x.id === b.ownerId);
       const care = parseCare(b.notes);
@@ -65,7 +66,7 @@ export function buildClientExport(db: DB): ExportSheet[] {
         day(b.arrival), text(localTime(b.arrival)), day(b.departure), text(localTime(b.departure)), int(b.kennel),
         text(b.dogIds.map(id => db.dogs.find(d => d.id === id)?.name ?? '?').join(', ')), text(o?.name), text(o?.phone), text(statusLabel[b.status]),
         b.total === null ? text('') : num(b.total), num(b.paid), num(b.status === 'cancelled' ? 0 : Math.max(0, (b.total ?? 0) - b.paid)),
-        text(care.food), text(care.meds), text(care.info), text(b.createdBy),
+        text(care.food), text(care.meds), text(care.info), text(b.createdBy), int(b.originalKennel ?? b.kennel), text(b.discount ? discountText(b.discount) : ''), b.discount?.before === undefined ? text('') : num(b.discount.before),
       ];
     }),
   ];
@@ -73,7 +74,7 @@ export function buildClientExport(db: DB): ExportSheet[] {
   return [
     { sheet: 'Klienci', data: clientRows, columns: [28, 16, 26, 11, 14, 14, 14, 18, 14, 15, 36].map(width => ({ width })), stickyRowsCount: 1 },
     { sheet: 'Psy', data: dogRows, columns: [18, 28, 16, 11, 10, 18, 14, 14, 36].map(width => ({ width })), stickyRowsCount: 1 },
-    { sheet: 'Pobyty', data: stayRows, columns: [13, 10, 13, 10, 7, 20, 28, 16, 16, 12, 14, 15, 30, 30, 36, 28].map(width => ({ width })), stickyRowsCount: 1 },
+    { sheet: 'Pobyty', data: stayRows, columns: [13, 10, 13, 10, 7, 20, 28, 16, 16, 12, 14, 15, 30, 30, 36, 28, 15, 10, 20].map(width => ({ width })), stickyRowsCount: 1 },
   ];
 }
 
