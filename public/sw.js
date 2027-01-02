@@ -9,18 +9,19 @@ self.addEventListener('push', e => {
   try { m = e.data ? e.data.json() : {}; } catch { /* pusta wiadomość */ }
   e.waitUntil(self.registration.showNotification(m.title || 'Psotelgracja', {
     body: m.body || 'Sprawdź dzisiejsze przyjazdy i odjazdy.',
-    tag: m.tag, renotify: !!m.tag, requireInteraction: true, vibrate: [200, 100, 200],
+    data: { strona: m.strona }, tag: m.tag, renotify: !!m.tag, requireInteraction: true, vibrate: [200, 100, 200],
     icon: `${scope()}icon-192.png`, badge: `${scope()}badge-96.png`, lang: 'pl',
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const strona = (e.notification.data && e.notification.data.strona) || 'powiadomienia';
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const app = open.find(c => c.url.startsWith(scope()));
-    if (!app) return self.clients.openWindow(`${scope()}powiadomienia`);
-    app.postMessage({ psotel: 'powiadomienia' });
+    if (!app) return self.clients.openWindow(`${scope()}${strona}`);
+    app.postMessage({ psotel: 'powiadomienia', strona });
     return app.focus();
   })());
 });

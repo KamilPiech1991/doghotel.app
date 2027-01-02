@@ -87,7 +87,7 @@ async function askOnce() {
     await notify('Włącz powiadomienia', 'Najpierw dodaj aplikację do ekranu początkowego: dotknij Udostępnij, potem „Do ekranu początkowego”. Otwórz ją z nowej ikony i zaloguj się.');
   } else if (Notification.permission === 'denied') {
     await notify('Powiadomienia są zablokowane', BLOCKED);
-  } else if (await confirm('Włącz powiadomienia', 'Codziennie o 8:00 telefon pokaże, które psy dziś przyjeżdżają i wyjeżdżają. Gdy telefon zapyta o zgodę, wybierz „Zezwól”.', 'Włącz powiadomienia', false, 'Nie teraz')) {
+  } else if (await confirm('Włącz powiadomienia', 'Telefon pokaże codziennie o 8:00, które psy przyjeżdżają i wyjeżdżają, oraz od razu każdą zmianę w pobycie. Gdy telefon zapyta o zgodę, wybierz „Zezwól”.', 'Włącz powiadomienia', false, 'Nie teraz')) {
     await turnOn().catch(() => notify('Nie udało się', 'Sprawdź internet i spróbuj ponownie na liście powiadomień (ikona dzwonka).'));
   }
 }
@@ -105,7 +105,7 @@ export function PushHost() {
 
   useEffect(() => {
     if (!supported) return;
-    const onMessage = (e: MessageEvent) => { if (e.data?.psotel === 'powiadomienia') router.push('/powiadomienia'); };
+    const onMessage = (e: MessageEvent) => { if (e.data?.psotel === 'powiadomienia') router.push(`/${e.data.strona ?? 'powiadomienia'}` as '/'); };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, []);
@@ -164,7 +164,7 @@ export function PushCard({ settings }: { settings?: boolean }) {
     if (!supported) return <Note>{iphone ? 'Na iPhonie najpierw dodaj aplikację do ekranu początkowego: Udostępnij, potem „Do ekranu początkowego”. Otwórz ją z nowej ikony i wróć tutaj.' : 'Ta przeglądarka nie obsługuje powiadomień. Użyj Chrome.'}</Note>;
     if (m === 'server') return (
       <>
-        <Note>Włączone. Codziennie o 8:00 to urządzenie pokaże przyjazdy i odjazdy z danego dnia.</Note>
+        <Note>Włączone. Codziennie o 8:00 to urządzenie pokaże przyjazdy i odjazdy z danego dnia, a zmiany w pobytach od razu.</Note>
         <Button title="Wyślij próbne powiadomienie" kind="secondary" disabled={busy} onPress={test} />
         <Button title="Wyłącz powiadomienia" kind="quiet" disabled={busy} onPress={disable} />
       </>

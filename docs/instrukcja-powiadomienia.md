@@ -20,6 +20,11 @@ Czas: ok. 10 minut, jednorazowo, najlepiej na komputerze. Potrzebne jest konto S
 2. W Supabase: **SQL Editor** → **New query**, wklej całość, kliknij **Run**. Przy pytaniu o potwierdzenie wybierz **Run this query**.
 3. Na dole pojawi się napis „Gotowe”. Danych hotelu skrypt nie zmienia.
 
+### Powiadomienia o zmianach w pobycie
+
+Uruchom tak samo [supabase/powiadomienia-zmiany.sql](../supabase/powiadomienia-zmiany.sql). Od tej chwili każda zmiana terminu, godziny, boksu, psów, karmienia,
+uwag lub ceny, a także potwierdzenie przyjazdu i odbioru albo odwołanie pobytu, od razu pojawi się na wszystkich telefonach. Sama wpłata nie wysyła powiadomienia.
+
 ## Krok 3. Włącz powiadomienia na każdym urządzeniu
 
 **iPhone:** najpierw dodaj aplikację do ekranu początkowego (Safari → Udostępnij → Do ekranu początkowego) i otwórz ją z ikony.

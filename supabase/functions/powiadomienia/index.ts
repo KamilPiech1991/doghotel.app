@@ -2,7 +2,7 @@
 // Supabase: Edge Functions → Deploy a new function → Via Editor → nazwa „powiadomienia” → wklej całość → Deploy.
 // Potem w ustawieniach funkcji wyłącz „Verify JWT”: funkcja sama sprawdza, kto ją wywołuje.
 //
-// Akcje: „klucz” i „proba” – tylko dla zalogowanego personelu; „dzien” – tylko dla harmonogramu w bazie (z jego kluczem).
+// Akcje: „klucz” i „proba” – tylko dla zalogowanego personelu; „dzien” i „zmiana” – tylko dla bazy (z jej kluczem).
 // Plik nie ma żadnych zależności. Szyfrowanie według RFC 8291 (aes128gcm), podpis VAPID według RFC 8292.
 
 // deno-lint-ignore no-explicit-any
@@ -12,7 +12,7 @@ type Bytes = Uint8Array<ArrayBuffer>;
 type Sub = { endpoint: string; p256dh: string; auth: string };
 type Keys = { publicKey: string; privateKey: string };
 type Event = { id: string; rodzaj: 'przyjazd' | 'odjazd'; psy: string[]; boks: number; godzina: string };
-type Message = { title: string; body: string; tag: string };
+type Message = { title: string; body: string; tag: string; strona?: string };
 
 const APP = 'https://kamilpiech1991.github.io/doghotel.app/';
 const utf8 = (s: string): Bytes => new TextEncoder().encode(s) as Bytes;
@@ -97,11 +97,11 @@ export async function handle(req: Request, env: { url: string; secret: string })
   const rpc = (name: string, body: unknown = {}) => rest(`rpc/${name}`, { method: 'POST', body });
 
   try {
-    const { akcja } = await req.json().catch(() => ({ akcja: '' }));
+    const { akcja, wiadomosc } = await req.json().catch(() => ({ akcja: '' }));
     const config = await rpc('push_config_get');
     let user = '';
 
-    if (akcja === 'dzien') {
+    if (akcja === 'dzien' || akcja === 'zmiana') {
       if (!config?.cron_key || req.headers.get('x-klucz') !== config.cron_key) return reply({ blad: 'Brak uprawnień' }, 403);
     } else {
       const headers = { apikey: req.headers.get('apikey') ?? '', Authorization: req.headers.get('authorization') ?? '' };
@@ -126,6 +126,9 @@ export async function handle(req: Request, env: { url: string; secret: string })
       const day = await rpc('push_day');
       messages = pushMessages(day.zdarzenia, day.dzien);
       subs = messages.length ? await rpc('push_list') : [];
+    } else if (akcja === 'zmiana' && typeof wiadomosc?.title === 'string') {
+      messages = [wiadomosc];
+      subs = await rpc('push_list');
     } else return reply({ blad: 'Nieznana akcja' }, 400);
 
     let wyslano = 0;
