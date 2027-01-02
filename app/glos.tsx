@@ -33,6 +33,13 @@ export default function VoiceBooking() {
   const auto = useRef<string | null>(null);
   const t = today();
 
+  // psy z ostatnich pobytów najpierw: podpowiedź pisowni ma ograniczoną długość
+  const dogNames = useMemo(() => {
+    const last = new Map<string, string>();
+    for (const b of db.bookings) for (const id of b.dogIds) if (b.arrival > (last.get(id) ?? '')) last.set(id, b.arrival);
+    return [...new Set([...db.dogs].sort((a, b) => (last.get(b.id) ?? '').localeCompare(last.get(a.id) ?? '')).map(d => d.name))];
+  }, [db.dogs, db.bookings]);
+
   const speech = useSpeech(alternatives => {
     // wybierz wariant, w którym rozpoznano najwięcej (pies, daty)
     const best = alternatives.map(a => ({ a, s: score(parseVoiceBooking(a, db, t)) })).sort((x, y) => y.s - x.s)[0];
@@ -40,7 +47,7 @@ export default function VoiceBooking() {
     setText(best.a);
     setPickedDogId(null);
     setNewName(null);
-  });
+  }, dogNames);
   const showField = typing || !speech.supported;
 
   const draft = useMemo(() => {
@@ -87,6 +94,8 @@ export default function VoiceBooking() {
   if (savedId) return <Saved id={savedId} onUndone={() => { setSavedId(null); setText(''); }} />;
   if (saving) return <Screen title="Zapisuję…" back={false}><Note>„{text.trim()}”</Note></Screen>;
 
+  if (speech.busy) return <Screen title="Rozpoznaję…" back={false}><Note>Zaraz pokażę, co zrozumiałem. To trwa kilka sekund.</Note></Screen>;
+
   if (draft && stay && !speech.listening && !showField)
     return (
       <Screen title={ready ? 'Czy wszystko się zgadza?' : choosing ? 'O którego psa chodzi?' : 'Czegoś brakuje'} subtitle={`„${text.trim()}”`}>
@@ -107,7 +116,7 @@ export default function VoiceBooking() {
   return (
     <Screen>
       <View style={{ alignItems: 'center', gap: 24, paddingTop: 6, paddingBottom: insets.bottom }}>
-        <Text accessibilityRole="header" style={{ fontSize: 31, lineHeight: 36, fontWeight: weight.bold, letterSpacing: -0.6, textAlign: 'center', color: colors.ink }}>{speech.listening ? 'Słucham…' : 'Powiedz imię psa i\u00a0termin'}</Text>
+        <Text accessibilityRole="header" style={{ fontSize: 31, lineHeight: 36, fontWeight: weight.bold, letterSpacing: -0.6, textAlign: 'center', color: colors.ink }}>{speech.listening ? (speech.ready ? 'Mów teraz' : 'Włączam mikrofon…') : 'Powiedz imię psa i\u00a0termin'}</Text>
         <Panel style={{ alignSelf: 'stretch', alignItems: 'center', gap: 6 }}>
           <Note>{heard ? 'Słyszę:' : 'Na przykład:'}</Note>
           <Text style={{ fontSize: 24, lineHeight: 31, fontWeight: weight.bold, textAlign: 'center', color: colors.ink }}>„{heard || `${db.dogs[0]?.name ?? 'Luna'} od piątku do niedzieli`}”</Text>
@@ -117,11 +126,12 @@ export default function VoiceBooking() {
           accessibilityRole="button"
           accessibilityLabel={speech.listening ? 'Gotowe, skończyłem mówić' : 'Dotknij i mów'}
           onPress={speech.listening ? speech.stop : speech.start}
-          style={({ pressed }) => ({ width: 196, height: 196, borderRadius: 98, marginTop: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: speech.listening ? colors.red : colors.green, borderWidth: 14, borderColor: speech.listening ? '#F6D3CF' : '#D3E8DA', opacity: pressed ? 0.88 : 1 })}
+          style={({ pressed }) => ({ width: 196, height: 196, borderRadius: 98, marginTop: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: speech.listening ? colors.red : colors.green, borderWidth: speech.listening ? 8 + Math.round(speech.level * 24) : 14, borderColor: speech.listening ? '#F6D3CF' : '#D3E8DA', opacity: pressed ? 0.88 : 1 })}
         >
           <Icon name={speech.listening ? 'stop' : 'mic'} size={86} color={colors.white} />
         </Pressable>
         <Text style={{ fontSize: 23, lineHeight: 29, fontWeight: weight.bold, color: colors.ink }}>{speech.listening ? 'Gotowe' : 'Dotknij i mów'}</Text>
+        {speech.listening ? <Text style={{ fontSize: 18, lineHeight: 25, textAlign: 'center', color: colors.muted }}>Powiedz wszystko jednym zdaniem. Gdy skończysz, poczekaj chwilę albo dotknij „Gotowe”.</Text> : null}
         {!speech.listening ? <Button kind="secondary" title="Wolę napisać" onPress={() => setTyping(true)} style={{ alignSelf: 'stretch' }} /> : null}
       </View>
     </Screen>

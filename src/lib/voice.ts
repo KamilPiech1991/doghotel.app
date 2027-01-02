@@ -1,7 +1,7 @@
 // Rozumienie polecenia głosowego (tekstu z rozpoznawania mowy) – rezerwacja psa.
 // Przykłady: „Luna od piątku do niedzieli”, „Reksio od 22 grudnia do 28 grudnia o 10”,
 // „Lunę i Borysa od jutra na 3 dni, boks 4”, „Figa 5.12 – 7.12 odbiór o 18:30”.
-// Wszystko liczone lokalnie, bez wysyłania danych gdziekolwiek.
+// Sam tekst jest rozumiany w aplikacji; na serwer trafia tylko nagranie do zamiany na tekst (src/voice).
 
 import { DB, Dog } from './types';
 import { isValidDateKey, plusDays, fromKey } from './dates';
@@ -124,6 +124,17 @@ const levenshtein = (a: string, b: string) => {
   return dp[a.length][b.length];
 };
 
+/** Zapis „jak się słyszy”: Felix = Feliks, Rocky = Roki, Jessie = Jesi. */
+const sound = (s: string) =>
+  normalize(s).replace(/x/g, 'ks').replace(/ck/g, 'k').replace(/ph/g, 'f').replace(/v/g, 'w').replace(/qu?/g, 'k').replace(/ee/g, 'i').replace(/oo/g, 'u').replace(/(?:ie|ey|y)$/, 'i').replace(/y/g, 'i').replace(/c(?=[aou]|$)/g, 'k').replace(/([a-z])\1/g, '$1');
+
+/** „Felka”, „Felkiem” to odmieniony „Felek”, a nie „Felix”. */
+const isInflected = (word: string, name: string) => {
+  const w = sound(word), n = sound(name);
+  const stem = /[^aeiou]ek$/.test(n) ? `${n.slice(0, -2)}k` : n.replace(/[aeiou]$/, '');
+  return stem.length >= 3 && w.startsWith(stem) && w.length - stem.length <= 3;
+};
+
 /** Jak dobrze słowo pasuje do imienia: 3 = to samo, 2 = odmienione („Lunę” ≈ „Luna”, „Reksia” ≈ „Reksio”), 1 = podobne (przesłyszenie), 0 = nie pasuje. */
 export function nameScore(word: string, name: string): 0 | 1 | 2 | 3 {
   const w = normalize(word);
@@ -131,6 +142,8 @@ export function nameScore(word: string, name: string): 0 | 1 | 2 | 3 {
   if (!w || !n) return 0;
   if (w === n) return 3;
   if (n.length < 3 || w.length < 3) return 0;
+  if (sound(w) === sound(n)) return 3;
+  if (isInflected(w, n)) return 2;
   let p = 0;
   while (p < w.length && p < n.length && w[p] === n[p]) p++;
   if (p >= Math.max(3, n.length - 2) && Math.abs(w.length - n.length) <= 3) return 2;
@@ -153,7 +166,8 @@ const isDateWord = (words: string[], i: number) =>
 const fillerWords = new Set([
   ...stopWords, 'dodaj', 'dodac', 'zapisz', 'zapisac', 'zapisuje', 'wpisz', 'zrob', 'nowy', 'nowa', 'nowego', 'nowej', 'pierwszy', 'raz', 'prosze', 'pobyt', 'pobytu', 'rezerwacje', 'rezerwacji',
   'dla', 'imieniem', 'imie', 'imieniu', 'wabi', 'sie', 'suczka', 'suczke', 'suka', 'suke', 'szczeniak', 'szczeniaka', 'hotel', 'hotelu', 'bedzie', 'jest', 'przyjedzie', 'przyjezdza', 'przyjechal',
-  'wyjezdza', 'wyjedzie', 'odbierze', 'przyjmij', 'numer', 'nr', 'teraz', 'jutrze', 'weekend', 'caly', 'trzydziesci', 'pietnascie', 'godzina', 'poprosze', 'chce', 'mam', 'no', 'ok', 'to', 'a', 'e', 'yyy',
+  'u', 'nas', 'go', 'ja', 'ich', 'je', 'mu', 'jej', 'ma', 'nazywa', 'nazywaja', 'zostaje', 'zostanie', 'zostaja', 'zostana', 'beda', 'odbiora', 'odbieraja', 'odbierze', 'odjazd', 'odjezdza', 'odjedzie', 'przyjada', 'przyjezdzaja', 'przywioza', 'przywiezie',
+  'zarezerwowac', 'rezerwowac', 'chcialbym', 'chcialabym', 'chcemy', 'mamy', 'potrzebuje', 'przez', 'az', 'potem', 'nastepnie', 'tez', 'jeszcze', 'dzien', 'dobry', 'ten', 'ta', 'tego', 'ktory', 'ktora', 'wyjazdu', 'odjazdu', 'popoludniu', 'popoludnie', 'kolejny', 'kolejnego', 'piesku', 'psem', 'psie', 'wyjezdza', 'wyjedzie', 'odbierze', 'przyjmij', 'numer', 'nr', 'teraz', 'jutrze', 'weekend', 'caly', 'trzydziesci', 'pietnascie', 'godzina', 'poprosze', 'chce', 'mam', 'no', 'ok', 'to', 'a', 'e', 'yyy',
 ]);
 const ownerIntro = /^(pan|pana|pani|panstwa|wlasciciel|wlasciciela|wlascicielka|klient|klienta|klientki)$/;
 
@@ -162,7 +176,9 @@ export function extractName(text: string): string {
   const raw = text.replace(/[,;!?„”"().]+(?=\s|$)/g, ' ').split(/\s+/).filter(Boolean);
   const words = raw.map(normalize);
   const out: string[] = [];
-  for (let i = 0; i < words.length; i++) {
+  // „pies nazywa się Azor”, „o imieniu Azor” – imię stoi zaraz potem
+  const named = words.findIndex((w, i) => /^(imieniem|imieniu)$/.test(w) || (w === 'sie' && /^(nazywa|nazywaja|wabi|wabia)$/.test(words[i - 1] ?? '')));
+  for (let i = named + 1; i < words.length; i++) {
     const w = words[i];
     if (ownerIntro.test(w)) { if (out.length) break; i++; continue; }
     const joins = (w === 'i' || w === 'oraz') && out.length > 0 && !/^i$/i.test(out[out.length - 1]);
@@ -178,9 +194,11 @@ export function extractName(text: string): string {
 function findDogs(words: string[], db: DB): { dogs: Dog[]; candidates: Dog[]; problems: string[] } {
   const usable = words.filter((w, i) => !stopWords.has(w) && !isDateWord(words, i));
   const parts = new Map(db.dogs.map(d => [d.id, normalize(d.name).split(/\s+/)]));
-  // słowo, które jest czyimś imieniem („Luna”), nie jest przesłyszeniem innego („Lena”)
-  const known = new Set(usable.filter(w => [...parts.values()].some(ps => ps.some(part => nameScore(w, part) >= 2))));
-  const fit = (d: Dog) => Math.min(...parts.get(d.id)!.map(part => Math.max(0, ...usable.map(w => { const s = nameScore(w, part); return s === 1 && known.has(w) ? 0 : s; }))));
+  // każde słowo wskazuje tylko najlepiej pasujące imiona: „Luna” nie jest przesłyszaną „Leną”, a „Felka” to nie „Felix”
+  const score = (w: string, part: string) => { const n = nameScore(w, part); return n === 2 && isInflected(w, part) ? 2.5 : n; };
+  const all = [...parts.values()].flat();
+  const top = new Map(usable.map(w => [w, Math.max(0, ...all.map(part => score(w, part)))]));
+  const fit = (d: Dog) => Math.min(...parts.get(d.id)!.map(part => Math.max(0, ...usable.map(w => { const n = score(w, part); return n === top.get(w) ? n : 0; }))));
   const hits = db.dogs.map(d => ({ d, s: fit(d) })).filter(h => h.s > 0).sort((a, b) => b.s - a.s).map(h => h.d);
   if (!hits.length) return { dogs: [], candidates: [], problems: [] };
 
@@ -238,9 +256,13 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
   const notes: string[] = [];
   const raw = normalize(text)
     .replace(/(\d)\s*[-–—]\s*(go|ego|ty|ma|ga)\b/g, '$1') // „22-go” → „22”
-    .replace(/(\d{1,2})\s*[-–—]\s*(\d{1,2}[.\/]\d{1,2})/g, '$1 do $2'); // „5.12–7.12”
-  const tokens = ordinalsToDigits(raw.replace(/[,;!?„”"()]/g, ' ').split(/\s+/).filter(Boolean));
-  const t = tokens.join(' ');
+    .replace(/(\d{1,2})\s*[-–—]\s*(\d{1,2}[.\/]\d{1,2})/g, '$1 do $2') // „5.12–7.12”
+    .replace(/\bpo\s+poludniu\b/g, 'popoludniu');
+  const tokens = ordinalsToDigits(raw.replace(/[,;!?„”"()]|\.(?=\s|$)/g, ' ').split(/\s+/).filter(Boolean));
+  // „8-12 lutego”, „8 do 12 lutego” → „od 8 do 12 lutego”
+  const t = tokens.join(' ').replace(/(?:\bod\s+)?\b(\d{1,2})\s*(?:[-–—]|\bdo\b)\s*(\d{1,2})\s+([a-z]+)/g, (m, a, b, w, at: number, all: string) =>
+    // „o 9 do 28 grudnia”: 9 to godzina
+    (monthOf(w) && !/(?:\b(?:o|godz\w*)\s+|[:.])$/.test(all.slice(0, at)) ? `od ${a} do ${b} ${w}` : m));
 
   // --- boks
   let requestedKennel: number | null = null;
@@ -274,6 +296,10 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
     times.push({ pos: m.index!, time: normalizeHour(h, min)! });
   }
 
+  // pora dnia zamiast godziny
+  for (const m of s.matchAll(/\b(rano|w poludnie|popoludniu|wieczorem)\b/g))
+    if (!times.some(x => Math.abs(x.pos - m.index!) < 14)) times.push({ pos: m.index!, time: { rano: '09:00', 'w poludnie': '12:00', popoludniu: '15:00', wieczorem: '18:00' }[m[1]]! });
+
   // --- daty
   const dates: DateHit[] = [];
   const taken: [number, number][] = [];
@@ -297,6 +323,11 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
     const wd = weekdayOf(m[2]);
     if (wd !== null) add(m, { weekday: wd, next: !!m[1] });
   }
+  // „za 3 dni”, „za tydzień”
+  for (const m of s.matchAll(/\bza\s+(?:(\d{1,2}|[a-z]+)\s+(dni|dzien|tygodnie)|tydzien)\b/g)) {
+    const n = !m[1] ? 1 : /^\d+$/.test(m[1]) ? Number(m[1]) : cardinals[m[1]];
+    if (n) add(m, { date: plusDays(today, !m[1] || m[2] === 'tygodnie' ? n * 7 : n) });
+  }
   // sam numer dnia po „od”/„do”: „od 22 do 28 grudnia”
   for (const m of s.matchAll(/\b(od|do)\s+(\d{1,2})\b(?!\s*[:.\/]\d)/g)) {
     const a = m.index! + m[1].length + 1;
@@ -310,17 +341,21 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
   // rola z kontekstu: słowo przed datą
   for (const d of dates) {
     const before = s.slice(Math.max(0, d.pos - 18), d.pos);
-    if (/\b(do|odbior\w*|wyjazd\w*|odbierz\w*|wyjedzie|koniec)\s+(?:w\s+|we\s+)?$/.test(before)) d.role = 'to';
-    else if (/\b(od|przyjazd\w*|przyjedzie|przywiez\w*|start)\s+(?:w\s+|we\s+)?$/.test(before)) d.role = 'from';
+    if (/\b(do|odbior\w*|wyjazd\w*|odbierz\w*|odbior\w*|odjazd\w*|odjedzie|odjezdza\w*|wyjedzie|wyjezdza\w*|koniec)(?:\s+(?:go|ja|ich|je))?\s+(?:w\s+|we\s+)?$/.test(before)) d.role = 'to';
+    else if (/\b(od|przyjazd\w*|przyjedzie|przyjada|przyjezdza\w*|przywiez\w*|przywioza|start)\s+(?:w\s+|we\s+)?$/.test(before)) d.role = 'from';
   }
 
   // --- długość pobytu: „na 3 dni”, „na tydzień”
   let durationDays: number | null = null;
-  const dur = /\bna\s+(\d{1,2}|[a-z]+)\s+(dni|dzien|doby|dob|noc|nocy|noce)\b/.exec(s);
+  const dur = /\b(?:na|przez|zostaj\w*|zostan\w*|bedzie|beda)\s+(?:na\s+|przez\s+)?(\d{1,2}|[a-z]+)\s+(dni|dzien|doby|dob|noc|nocy|noce)\b/.exec(s);
   if (dur) durationDays = /^\d+$/.test(dur[1]) ? Number(dur[1]) : cardinals[dur[1]] ?? null;
   else if (/\bna\s+(caly\s+)?tydzien\b/.test(s)) durationDays = 7;
   else if (/\bna\s+(dwa|2)\s+tygodnie\b/.test(s)) durationDays = 14;
-  else if (/\bna\s+weekend\b/.test(s)) durationDays = 2;
+  else if (/\b(na|w)\s+(ten\s+|caly\s+)?weekend\b/.test(s)) {
+    durationDays = 2;
+    // sam „weekend”: od najbliższego piątku do niedzieli
+    if (!dates.length) dates.push({ pos: 0, date: nextWeekday(today, 5, true) });
+  }
 
   // przypisanie: przyjazd i odbiór
   let fromHit = dates.find(d => d.role === 'from') ?? dates.find(d => d.role !== 'to');
@@ -362,8 +397,8 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
   let departureTimeSet = false;
   for (const tm of times.sort((a, b) => a.pos - b.pos)) {
     const ctx = s.slice(Math.max(0, tm.pos - 30), tm.pos);
-    const isTo = /\b(odbior\w*|wyjazd\w*|odbierz\w*|wyjedzie)\b[^,]*$/.test(ctx);
-    const isFrom = /\b(przyjazd\w*|przyjedzie|przywiez\w*)\b[^,]*$/.test(ctx);
+    const isTo = /\b(odbior\w*|wyjazd\w*|odbierz\w*|odjazd\w*|odjedzie|odjezdza\w*|wyjedzie|wyjezdza\w*)\b[^,]*$/.test(ctx);
+    const isFrom = /\b(przyjazd\w*|przyjedzie|przyjezdza\w*|przywiez\w*)\b[^,]*$/.test(ctx);
     const afterTo = toHit && tm.pos > toHit.pos;
     const afterFrom = fromHit && tm.pos > fromHit.pos;
     if (isTo || (!isFrom && afterTo) || (!isFrom && arrivalTimeSet && !departureTimeSet)) {

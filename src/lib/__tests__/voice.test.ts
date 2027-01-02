@@ -78,6 +78,35 @@ describe('imię nowego psa z wypowiedzi', () => {
   });
 });
 
+describe('zwykłe zdania z nagrania', () => {
+  const d = db();
+  d.owners.push({ id: 'o8', name: 'Zofia Zielińska', phone: '' }, { id: 'o9', name: 'Piotr Lis', phone: '' });
+  ([['Felek', 'o8'], ['Felix', 'o9'], ['Rocky', 'o9']] as const).forEach(([name, ownerId]) => d.dogs.push({ id: name, ownerId, name, size: 'medium' }));
+
+  it.each([
+    ['Dodaj Felka od poniedziałku do środy.', 'Felek', '11-23 10:00', '11-25 15:00'],
+    ['Feliks od jutra do niedzieli.', 'Felix', '11-21 10:00', '11-22 15:00'],
+    ['Roki, 8-12 grudnia.', 'Rocky', '12-08 10:00', '12-12 15:00'],
+    ['8 do 12 grudnia Felek', 'Felek', '12-08 10:00', '12-12 15:00'],
+    ['Felek przyjeżdża w poniedziałek o 10 i wyjeżdża w środę o 18.', 'Felek', '11-23 10:00', '11-25 18:00'],
+    ['Felek przyjeżdża w poniedziałek rano i zostaje do środy wieczorem.', 'Felek', '11-23 09:00', '11-25 18:00'],
+    ['Felek przyjedzie 8 grudnia o wpół do dziesiątej, a odbiorą go 10 grudnia o osiemnastej trzydzieści.', 'Felek', '12-08 09:30', '12-10 18:30'],
+    ['Felek przyjeżdża dzisiaj i zostaje 3 dni.', 'Felek', '11-20 10:00', '11-23 15:00'],
+    ['Rocky na weekend.', 'Rocky', '11-20 10:00', '11-22 15:00'],
+    ['Rocky za tydzień na trzy dni.', 'Rocky', '11-27 10:00', '11-30 15:00'],
+  ])('%s', (text, dog, from, to) => {
+    const r = p(text, d);
+    expect([names(r), r.candidates, `${r.arrivalDate} ${r.arrivalTime}`, `${r.departureDate} ${r.departureTime}`, r.problems]).toEqual([[dog], [], `2026-${from}`, `2026-${to}`, []]);
+  });
+
+  it.each([
+    ['Przyjeżdża do nas Azor w sobotę i odbiorą go w poniedziałek.', 'Azor'],
+    ['Od piątku do niedzieli będzie u nas Azor.', 'Azor'],
+    ['Mam rezerwację, pies nazywa się Azor, przyjeżdża 15 stycznia o 12, wyjazd 20 stycznia o 17.', 'Azor'],
+    ['Dzień dobry, chciałabym zapisać psa. Nazywa się Szary Wilk i przyjedzie od 5 lutego do 9 lutego.', 'Szary Wilk'],
+  ])('%s → %s', (text, name) => expect(extractName(text)).toBe(name));
+});
+
 describe('rezerwacja głosowa – daty', () => {
   it('dni tygodnia', () => {
     const r = p('Luna od piątku do niedzieli');
