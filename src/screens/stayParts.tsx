@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useStore } from '../store';
-import { validateBooking } from '../lib/booking';
+import { validateBooking, kennelText, SPARE_KENNEL } from '../lib/booking';
 import { Care, CareKey, careFields } from '../lib/care';
 import { nextDogColor, kennelColor } from '../lib/colors';
 import { displayDay, displayMid, plusDays, today, weekStart } from '../lib/dates';
@@ -165,10 +165,11 @@ export function KennelPicker({ value, free, all, onChange, label = 'Boks', hint 
         {all.map(k => {
           const taken = !free.includes(k);
           const on = value === k && !taken;
+          const spare = k === SPARE_KENNEL;
           return (
-            <View key={k} style={{ width: '20%', paddingHorizontal: 4 }}>
-              <Tap onPress={() => onChange(k)} label={`Boks ${k}, ${taken ? 'zajęty' : 'wolny'}`} selected={on} disabled={taken} bg={on ? kennelColor(k).strong : taken ? '#E4E9E6' : colors.white} hover={on ? kennelColor(k).strong : colors.softHover} style={{ height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: on || taken ? undefined : cardShadow }}>
-                <Text style={{ fontSize: 21, fontWeight: weight.bold, color: on ? colors.white : taken ? '#56645C' : colors.ink, textDecorationLine: taken ? 'line-through' : 'none' }}>{k}</Text>
+            <View key={k} style={{ width: spare ? '100%' : '20%', paddingHorizontal: 4 }}>
+              <Tap onPress={() => onChange(k)} label={`Boks ${kennelText(k)}, ${taken ? 'zajęty' : 'wolny'}`} selected={on} disabled={taken} bg={on ? kennelColor(k).strong : taken ? '#E4E9E6' : colors.white} hover={on ? kennelColor(k).strong : colors.softHover} style={{ height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', boxShadow: on || taken ? undefined : cardShadow }}>
+                <Text style={{ fontSize: 21, fontWeight: weight.bold, color: on ? colors.white : taken ? '#56645C' : colors.ink, textDecorationLine: taken ? 'line-through' : 'none' }}>{spare ? `${k} – łazienka (rezerwowy)` : k}</Text>
               </Tap>
             </View>
           );

@@ -5,7 +5,7 @@
 
 import { DB, Dog } from './types';
 import { isValidDateKey, plusDays, fromKey } from './dates';
-import { freeKennels, kennelNumbers } from './booking';
+import { freeKennels, kennelNumbers, kennelText } from './booking';
 import { parseLocal } from './dates';
 
 export type VoiceDraft = {
@@ -394,7 +394,7 @@ export function parseVoiceBooking(text: string, db: DB, today: string): VoiceDra
     } else if (requestedKennel !== null && freeList.includes(requestedKennel)) kennel = requestedKennel;
     else if (requestedKennel !== null) {
       kennel = freeList[0] ?? null;
-      notes.push(kennel ? `Boks ${requestedKennel} jest zajęty w tym terminie – proponuję boks ${kennel}.` : `Boks ${requestedKennel} jest zajęty.`);
+      notes.push(kennel ? `Boks ${kennelText(requestedKennel)} jest zajęty w tym terminie – proponuję boks ${kennelText(kennel)}.` : `Boks ${kennelText(requestedKennel)} jest zajęty.`);
     } else kennel = freeList[0] ?? null;
     if (kennel === null) problems.push('Brak wolnego boksu w tym terminie.');
   }

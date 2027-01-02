@@ -39,6 +39,11 @@ export const validInterval = (arrival: string | null, departure: string | null):
   !!arrival && !!departure && Number.isFinite(Date.parse(arrival)) && Number.isFinite(Date.parse(departure)) &&
   Date.parse(departure) > Date.parse(arrival);
 
+/** Boks rezerwowy: łazienka hotelowa. Ma najwyższy numer, więc aplikacja proponuje go dopiero, gdy pozostałe są zajęte. */
+export const SPARE_KENNEL = 11;
+/** „7” albo „11 (łazienka)” */
+export const kennelText = (k: number | null) => (k === SPARE_KENNEL ? `${k} (łazienka)` : `${k}`);
+
 export const kennelNumbers = (db: DB) => Array.from({ length: db.settings.kennelCount }, (_, i) => i + 1);
 
 export const conflictingBookings = (db: DB, kennel: number, arrival: string, departure: string, excludeId?: string) =>
@@ -126,7 +131,7 @@ export const validateBooking = (db: DB, d: BookingDraft): string[] => {
   if (!validInterval(d.arrival, d.departure)) errors.push('Podaj poprawny termin – odbiór musi być później niż przyjazd.');
   else if (!d.kennel) errors.push('Wybierz boks.');
   else if (!isKennelFree(db, d.kennel, d.arrival, d.departure, d.id))
-    errors.push(`Boks ${d.kennel} jest zajęty w tym terminie (z uwzględnieniem ${db.settings.cleaningMinutes} min na sprzątanie).`);
+    errors.push(`Boks ${kennelText(d.kennel)} jest zajęty w tym terminie (z uwzględnieniem ${db.settings.cleaningMinutes} min na sprzątanie).`);
   return errors;
 };
 

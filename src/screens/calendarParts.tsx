@@ -1,7 +1,7 @@
 // Kalendarz boksów: siatka boks × dzień (telefon: tydzień, komputer: 2 tygodnie lub miesiąc) i miesiąc z kropkami.
 import { View } from 'react-native';
 import { useStore } from '../store';
-import { dogNames, kennelNumbers } from '../lib/booking';
+import { dogNames, kennelNumbers, kennelText } from '../lib/booking';
 import { freeOnDay, kennelBars, monthDays, spanOf, staysOnDay, weekdayIndex } from '../lib/calendar';
 import { kennelColor } from '../lib/colors';
 import { displayDay } from '../lib/dates';
@@ -53,11 +53,11 @@ export function KennelGrid({ days, today, onStay, onCell, selected, draft, compa
             <View style={{ width: side, justifyContent: 'center' }}><KennelBadge n={k} size={compact ? 36 : 40} /></View>
             <View {...({ dataSet: { dni: days.length } } as object)} style={{ flex: 1, height, flexDirection: 'row' }}>
               {days.map(d => (
-                <Tap key={d} tabStop={false} onPress={() => { if (!moving) onCell(k, d); }} label={`Dodaj pobyt: boks ${k}, ${displayDay(d)}`} bg={d === today ? '#EAF5EE' : weekdayIndex(d) > 4 ? '#F6F9F7' : colors.white} hover={colors.softHover} style={{ flex: 1, minWidth: 0, borderLeftWidth: 1, borderTopWidth: 1, borderColor: colors.line }} />
+                <Tap key={d} tabStop={false} onPress={() => { if (!moving) onCell(k, d); }} label={`Dodaj pobyt: boks ${kennelText(k)}, ${displayDay(d)}`} bg={d === today ? '#EAF5EE' : weekdayIndex(d) > 4 ? '#F6F9F7' : colors.white} hover={colors.softHover} style={{ flex: 1, minWidth: 0, borderLeftWidth: 1, borderTopWidth: 1, borderColor: colors.line }} />
               ))}
               {kennelBars(db, k, days).map(({ booking: b, from, to }) => (
                 <Grab key={b.id} off={!!moving || !canReschedule(b)} onStart={() => mover.start(b.id, 'move')} onDrag={mover.drag} onEnd={mover.end} style={{ position: 'absolute', top: 6, bottom: 6, left: pct(from), width: pct(to - from), paddingHorizontal: 2, zIndex: b.id === selected ? 2 : 1, opacity: moving?.id === b.id ? 0.3 : 1 }}>
-                  <Tap onPress={() => { if (!moving) onStay(b.id); }} label={`${dogNames(db, b)}, boks ${k}, od ${displayDay(b.arrival.slice(0, 10))}`} selected={selected === undefined ? undefined : b.id === selected} bg={c.strong} style={{ flex: 1, minWidth: 0, justifyContent: 'center', overflow: 'hidden', borderRadius: 12, paddingHorizontal: to - from < 2 ? 2 : dense || compact ? 7 : 12, boxShadow: b.id === selected ? `0 0 0 3px #FFFFFF, 0 0 0 6px ${colors.ink}` : undefined }}>
+                  <Tap onPress={() => { if (!moving) onStay(b.id); }} label={`${dogNames(db, b)}, boks ${kennelText(k)}, od ${displayDay(b.arrival.slice(0, 10))}`} selected={selected === undefined ? undefined : b.id === selected} bg={c.strong} style={{ flex: 1, minWidth: 0, justifyContent: 'center', overflow: 'hidden', borderRadius: 12, paddingHorizontal: to - from < 2 ? 2 : dense || compact ? 7 : 12, boxShadow: b.id === selected ? `0 0 0 3px #FFFFFF, 0 0 0 6px ${colors.ink}` : undefined }}>
                     {to - from > 1 ? <Text numberOfLines={1} style={{ color: colors.white, fontSize: dense ? 16 : 17, fontWeight: weight.medium }}>{bookingNeedsData(db, b) ? '! ' : ''}{dogNames(db, b)}</Text> : null}
                   </Tap>
                 </Grab>

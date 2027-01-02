@@ -6,7 +6,7 @@ export const STORAGE_KEY = 'psotelgracja-v2';
 export const LEGACY_KEYS = ['psotelgracja-v1'];
 
 export const defaultSettings: Settings = {
-  kennelCount: 10,
+  kennelCount: 11,
   rates: { small: 70, medium: 80, large: 100 },
   depositPercent: 30,
   cleaningMinutes: 60,

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useStore } from '../store';
-import { dogNamesAnd, freeKennels, isKennelFree, kennelNumbers, stayStarted } from '../lib/booking';
+import { dogNamesAnd, freeKennels, isKennelFree, kennelNumbers, stayStarted, kennelText } from '../lib/booking';
 import { Care, formatCare, parseCare } from '../lib/care';
 import { displayDate, displayMoment, localDateKey, today, zl } from '../lib/dates';
 import { bookingNeedsData, isOwnerIncomplete } from '../lib/incomplete';
@@ -46,8 +46,8 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
 
   const change = async (status: BookingStatus, question: string, okLabel: string, destructive = false) => {
     if ((status === 'reserved' || b.status === 'checked_out') && !isKennelFree(db, b.kennel, b.arrival, b.departure, b.id))
-      return notify(status === 'reserved' ? 'Nie można przywrócić' : 'Nie można cofnąć odbioru', `Boks ${b.kennel} jest już zajęty w tym terminie. ${status === 'reserved' ? 'Dodaj nowy pobyt w innym boksie.' : 'Najpierw przenieś kolejny pobyt do innego boksu.'}`);
-    if (await confirm(question, `${names}, boks ${b.kennel}`, okLabel, destructive)) await setStatus(b.id, status);
+      return notify(status === 'reserved' ? 'Nie można przywrócić' : 'Nie można cofnąć odbioru', `Boks ${kennelText(b.kennel)} jest już zajęty w tym terminie. ${status === 'reserved' ? 'Dodaj nowy pobyt w innym boksie.' : 'Najpierw przenieś kolejny pobyt do innego boksu.'}`);
+    if (await confirm(question, `${names}, boks ${kennelText(b.kennel)}`, okLabel, destructive)) await setStatus(b.id, status);
   };
 
   const pay = async () => {
@@ -57,7 +57,7 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
   };
 
   const move = async (kennel: number) => {
-    if (!(await confirm(`Przenieść do boksu ${kennel}?`, `${names}: teraz boks ${b.kennel}, będzie boks ${kennel}.`, 'Przenieś'))) return;
+    if (!(await confirm(`Przenieść do boksu ${kennelText(kennel)}?`, `${names}: teraz boks ${kennelText(b.kennel)}, będzie boks ${kennelText(kennel)}.`, 'Przenieś'))) return;
     setSaving(true);
     if (await moveKennel(b.id, kennel)) setMoving(false);
     setSaving(false);
@@ -91,7 +91,7 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
         <KennelBadge n={b.kennel} size={panel ? 54 : 64} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: panel ? 24 : 26, lineHeight: panel ? 29 : 31, fontWeight: weight.bold, letterSpacing: -0.4, color: colors.ink }}>{names}</Text>
-          <Text style={{ fontSize: 19, lineHeight: 26, color: b.status === 'cancelled' ? colors.red : colors.green, fontWeight: weight.medium }}>{statusLabel[b.status]}, boks {b.kennel}</Text>
+          <Text style={{ fontSize: 19, lineHeight: 26, color: b.status === 'cancelled' ? colors.red : colors.green, fontWeight: weight.medium }}>{statusLabel[b.status]}, boks {kennelText(b.kennel)}</Text>
         </View>
         {onClose ? <Button size="small" kind="secondary" title="Zamknij" onPress={onClose} style={{ alignSelf: 'flex-start', backgroundColor: colors.soft }} /> : null}
       </View>

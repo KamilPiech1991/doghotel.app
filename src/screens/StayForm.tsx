@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useStore } from '../store';
-import { endOf, freeHour, freeKennels, kennelNumbers } from '../lib/booking';
+import { endOf, freeHour, freeKennels, kennelNumbers, kennelText } from '../lib/booking';
 import { Care, CareKey, emptyCare, formatCare, hasCare, lastCare, parseCare } from '../lib/care';
 import { isValidDateKey, isValidTime, localDateKey, localTime, parseLocal, plusDays, today, zl } from '../lib/dates';
 import { isDogIncomplete, isOwnerIncomplete, splitDogNames } from '../lib/incomplete';
@@ -202,7 +202,7 @@ export function StayFields({ f }: { f: StayFormState }) {
 
       <View style={{ gap: 6 }}>
         <KennelPicker value={f.kennel} free={f.free} all={kennelNumbers(db)} onChange={f.setKennel} />
-        {f.chosen !== null && f.chosen !== f.kennel && f.kennel && !f.wrongOrder ? <Warning>Boks {f.chosen} jest wtedy zajęty. Wybrano wolny boks {f.kennel}.</Warning> : null}
+        {f.chosen !== null && f.chosen !== f.kennel && f.kennel && !f.wrongOrder ? <Warning>Boks {kennelText(f.chosen)} jest wtedy zajęty. Wybrano wolny boks {kennelText(f.kennel)}.</Warning> : null}
         {!f.kennel && !f.wrongOrder ? <Warning>W tym terminie nie ma wolnego boksu. Zmień dni.</Warning> : null}
       </View>
       {f.hasDog && f.base === null && !f.ownWrong && !f.price.pending && !f.wrongOrder ? f.price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
