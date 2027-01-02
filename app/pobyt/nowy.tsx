@@ -14,6 +14,6 @@ export default function NewBooking() {
 }
 
 function Form({ preset }: { preset: StayPreset }) {
-  const f = useStayForm({ preset, onSaved: id => router.replace(`/pobyt/${id}`) });
+  const f = useStayForm({ preset, onSaved: (id, sms) => router.replace(`/pobyt/${id}${sms ? '?sms=1' : ''}`) });
   return <Screen title="Nowy pobyt" footer={<StaySave f={f} />}><StayFields f={f} /></Screen>;
 }

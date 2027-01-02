@@ -8,6 +8,7 @@ import { isValidDateKey, isValidTime, localDateKey, localTime, parseLocal, plusD
 import { isDogIncomplete, isOwnerIncomplete, splitDogNames } from '../lib/incomplete';
 import { applyDiscount, discountOf, holidayNote, parseAmount, parseDiscount } from '../lib/pricing';
 import { capitalize, plain, searchDogs } from '../lib/search';
+import { phoneText, smsNumber } from '../lib/sms';
 import { Discount, Dog, Size, sizeLabel, sizes } from '../lib/types';
 import { Button, Field, H2, Note, Row, st, Tap, Text, Tile, Warning } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -20,7 +21,7 @@ const validDate = (d?: string) => (d && isValidDateKey(d) ? d : null);
 const validTime = (t: string | undefined, fallback: string) => (t && isValidTime(t) ? t : fallback);
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: StayPreset; bookingId?: string; onSaved: (id: string) => void }) {
+export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: StayPreset; bookingId?: string; onSaved: (id: string, sms: boolean) => void }) {
   const { db } = useStore();
   const { save, saving } = useSaveStay();
   const old = db.bookings.find(b => b.id === bookingId);
@@ -32,6 +33,8 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const [discountOn, setDiscountOn] = useState(!!old?.discount);
   const [discountType, setDiscountType] = useState<Discount['type']>(old?.discount?.type ?? 'percent');
   const [discountValue, setDiscountValue] = useState(old?.discount ? String(old.discount.value).replace('.', ',') : '');
+  const [smsOn, setSmsOn] = useState(false);
+  const [phoneInput, setPhone] = useState<string | null>(null);
   const [from, setFrom] = useState(old ? localDateKey(old.arrival) : validDate(preset.date) ?? today());
   const [fromHour, setFromHour] = useState(() => (old ? localTime(old.arrival) : preset.arrivalTime || !preset.kennel ? validTime(preset.arrivalTime, '10:00') : freeHour(db, preset.kennel, from, '10:00')));
   const [to, setTo] = useState(old ? localDateKey(old.departure) : validDate(preset.departureDate) ?? plusDays(from, 2));
@@ -58,6 +61,8 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const dogs = dogIds.map(id => db.dogs.find(d => d.id === id)).filter((d): d is Dog => !!d);
   const ownerId = dogs[0]?.ownerId ?? (newDog !== undefined ? preset.ownerId ?? '' : '');
   const owner = db.owners.find(o => o.id === ownerId);
+  const phone = phoneInput ?? owner?.phone ?? '';
+  const phoneWrong = smsOn && !smsNumber(phone);
   const hasDog = dogs.length > 0 || newDog !== undefined;
   const added = newDog === undefined ? [] : splitDogNames(newDog);
   const names = [...dogs.map(d => d.name), ...added];
@@ -75,15 +80,15 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
   const wrongOrder = !!arrival && !!departure && departure <= arrival;
 
   const pickDogs = (ids: string[]) => {
-    setDogIds(ids); setNewDog(undefined); setNewSizes([]); setQuery('');
+    setDogIds(ids); setNewDog(undefined); setNewSizes([]); setQuery(''); if (!dogs.length || !ids.length) setPhone(null);
     if (!careTouched) setCare(ids.length ? lastCare(db, ids) : emptyCare());
   };
   // ten sam pies nie może być w dwóch miejscach naraz – ostrzegamy, ale nie blokujemy
   const twice = arrival && departure ? dogs.filter(d => db.bookings.some(b => b.id !== bookingId && b.status !== 'cancelled' && b.dogIds.includes(d.id) && b.arrival < departure && endOf(b) > arrival)).map(d => d.name) : [];
-  const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : ownWrong ? 'Popraw cenę' : discountWrong ? (value === null ? 'Wpisz rabat' : 'Popraw rabat') : total === null && !price.pending ? 'Popraw pobyt' : '';
+  const block = !hasDog ? 'Wybierz psa' : wrongOrder ? 'Popraw termin' : !kennel ? 'Brak wolnego boksu' : ownWrong ? 'Popraw cenę' : discountWrong ? (value === null ? 'Wpisz rabat' : 'Popraw rabat') : phoneWrong ? (phone.trim() ? 'Popraw numer telefonu' : 'Wpisz numer telefonu') : total === null && !price.pending ? 'Popraw pobyt' : '';
 
   return {
-    db, old, names, added, newSizes, siblings, query, setQuery, dogs, newDog, owner, hasDog, from, fromHour, to, toHour, kennel, chosen, free, care, price, listed, total, ownText, setOwnText, ownWrong, base, discount, discountOn, setDiscountOn, discountType, setDiscountType, discountValue, setDiscountValue, discountWrong, discountEmpty: value === null, tooMuch, wrongOrder, saving, block, preset, twice,
+    db, old, names, added, newSizes, siblings, query, setQuery, dogs, newDog, owner, hasDog, from, fromHour, to, toHour, kennel, chosen, free, care, price, listed, total, ownText, setOwnText, ownWrong, base, discount, discountOn, setDiscountOn, discountType, setDiscountType, discountValue, setDiscountValue, discountWrong, discountEmpty: value === null, tooMuch, wrongOrder, smsOn, setSmsOn, phone, setPhone, phoneWrong, saving, block, preset, twice,
     pickDogs,
     addNew: (name: string) => { setDogIds([]); setNewDog(name); setNewSizes([]); setQuery(''); if (!careTouched) setCare(emptyCare()); },
     /** Drugi pies tego samego właściciela: znany z kartoteki albo zupełnie nowy. */
@@ -101,8 +106,8 @@ export function useStayForm({ preset = {}, bookingId, onSaved }: { preset?: Stay
     setTo, setFromHour, setToHour, setKennel,
     setCare: (key: CareKey, text: string) => { setCareTouched(true); setCare(c => ({ ...c, [key]: text })); },
     submit: async () => {
-      const id = await save({ newDog, newSizes, ownerId, dogIds, ownTotal: own, discount, kennel, arrival, departure, notes: formatCare(care) }, old);
-      if (id) onSaved(id);
+      const id = await save({ newDog, newSizes, ownerId, dogIds, ownTotal: own, discount, kennel, arrival, departure, notes: formatCare(care), phone: smsOn ? phoneText(phone) : undefined }, old);
+      if (id) onSaved(id, smsOn);
     },
   };
 }
@@ -205,6 +210,7 @@ export function StayFields({ f }: { f: StayFormState }) {
         {f.chosen !== null && f.chosen !== f.kennel && f.kennel && !f.wrongOrder ? <Warning>Boks {kennelText(f.chosen)} jest wtedy zajęty. Wybrano wolny boks {kennelText(f.kennel)}.</Warning> : null}
         {!f.kennel && !f.wrongOrder ? <Warning>W tym terminie nie ma wolnego boksu. Zmień dni.</Warning> : null}
       </View>
+      {f.hasDog ? <SmsFields f={f} /> : null}
       {f.hasDog && f.base === null && !f.ownWrong && !f.price.pending && !f.wrongOrder ? f.price.missing.map(m => <Warning key={m}>{m}</Warning>) : null}
 
       <View style={{ gap: 14 }}>
@@ -235,17 +241,42 @@ export function StayFields({ f }: { f: StayFormState }) {
   );
 }
 
+/** Duże pole do zaznaczenia. */
+function Check({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <Tap onPress={() => onChange(!on)} label={label} selected={on} bg={colors.white} hover={colors.softHover} style={{ minHeight: 60, paddingHorizontal: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 14, boxShadow: cardShadow }}>
+      <View style={{ width: 32, height: 32, borderRadius: 9, borderWidth: 2, borderColor: colors.green, backgroundColor: on ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+        {on ? <Icon name="check" size={24} color={colors.white} /> : null}
+      </View>
+      <Text style={{ flex: 1, fontSize: 20, lineHeight: 26, fontWeight: weight.medium, color: colors.ink }}>{label}</Text>
+    </Tap>
+  );
+}
+
+/** Pole „Potwierdzenie SMS”; po zaznaczeniu numer klienta, który trafia do jego karty. */
+function SmsFields({ f }: { f: StayFormState }) {
+  const old = f.owner?.phone.trim();
+  const replaces = !!old && !f.phoneWrong && smsNumber(old) !== smsNumber(f.phone);
+  return (
+    <View style={{ gap: 12 }}>
+      <Check label="Potwierdzenie SMS" on={f.smsOn} onChange={f.setSmsOn} />
+      {f.smsOn ? (
+        <>
+          <Field strong label="Numer telefonu klienta" value={f.phone} onChange={f.setPhone} keyboardType="phone-pad" hint="Zapisze się w danych klienta. SMS wyślesz po zapisaniu pobytu." />
+          {f.phoneWrong && f.phone.trim() ? <Warning>Numer powinien mieć 9 cyfr, np. 501 234 567.</Warning> : null}
+          {replaces ? <Warning>Ten numer zastąpi dotychczasowy: {old}.</Warning> : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 /** Pole „Rabat”; po zaznaczeniu wybór: procent albo kwota. */
 function DiscountFields({ f }: { f: StayFormState }) {
   const percent = f.discountType === 'percent';
   return (
     <View style={{ gap: 12 }}>
-      <Tap onPress={() => f.setDiscountOn(!f.discountOn)} label="Rabat" selected={f.discountOn} bg={colors.white} hover={colors.softHover} style={{ minHeight: 60, paddingHorizontal: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 14, boxShadow: cardShadow }}>
-        <View style={{ width: 32, height: 32, borderRadius: 9, borderWidth: 2, borderColor: colors.green, backgroundColor: f.discountOn ? colors.green : colors.white, alignItems: 'center', justifyContent: 'center' }}>
-          {f.discountOn ? <Icon name="check" size={24} color={colors.white} /> : null}
-        </View>
-        <Text style={{ fontSize: 20, lineHeight: 26, fontWeight: weight.medium, color: colors.ink }}>Rabat</Text>
-      </Tap>
+      <Check label="Rabat" on={f.discountOn} onChange={f.setDiscountOn} />
       {f.discountOn ? (
         <>
           <Row>

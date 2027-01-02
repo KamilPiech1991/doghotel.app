@@ -41,12 +41,15 @@ export function CompleteData({ ownerId }: { ownerId: string }) {
     ].filter(Boolean);
     if (missing.length) return notify('Jeszcze czegoś brakuje', `Uzupełnij: ${missing.join(', ')}.`);
 
-    const target: Owner = askOwner && known ? db.owners.find(o => o.id === knownId)! : { ...owner, name: askOwner ? name.trim() : owner.name, phone: phone.trim() };
+    // numer wpisany przy potwierdzeniu SMS nie może przepaść, gdy klient w kartotece go nie miał
+    const found = db.owners.find(o => o.id === knownId);
+    const knownOwner = found && !found.phone.trim() && owner.phone ? { ...found, phone: owner.phone } : found;
+    const target: Owner = askOwner && known ? knownOwner! : { ...owner, name: askOwner ? name.trim() : owner.name, phone: phone.trim() };
     const dogs: Dog[] = todo.dogs.map(d => ({ ...d, ownerId: target.id, name: drafts[d.id].name.trim(), size: drafts[d.id].size!, notes: drafts[d.id].notes.trim() || undefined }));
     const all = [...db.dogs.filter(d => !dogs.some(x => x.id === d.id)), ...dogs];
 
     setSaving(true);
-    let ok = known ? true : !!(await saveOwner(target));
+    let ok = known && knownOwner === found ? true : !!(await saveOwner(target));
     for (const d of dogs) if (ok) ok = !!(await saveDog(d));
     let total = 0;
     for (const b of db.bookings.filter(x => x.dogIds.some(id => dogs.some(d => d.id === id)))) {

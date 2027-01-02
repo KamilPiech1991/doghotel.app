@@ -9,10 +9,12 @@ import { displayDate, displayMoment, localDateKey, today, zl } from '../lib/date
 import { bookingNeedsData, isOwnerIncomplete } from '../lib/incomplete';
 import { applyDiscount, depositFor, discountOf, discountText, holidayNote, parseAmount, PENDING_PRICE } from '../lib/pricing';
 import { dueOf } from '../lib/report';
+import { smsNumber } from '../lib/sms';
 import { Booking, BookingStatus, statusLabel } from '../lib/types';
 import { confirm, notify } from '../ui/dialog';
 import { Button, CallButton, Facts, Field, H2, KennelBadge, Note, Panel, Row, Text } from '../ui/components';
 import { colors, weight } from '../ui/theme';
+import { SmsCard, SmsButton } from './SmsConfirm';
 import { CareInputs, CareView, fullPrice, KennelPicker, stayPrice } from './stayParts';
 
 /** Najważniejszy następny krok: potwierdzenie przyjazdu albo odbioru. */
@@ -23,7 +25,11 @@ export function StayAction({ b }: { b: Booking }) {
   return null;
 }
 
-export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean; onClose?: () => void }) {
+export function StayDetails({ b, panel, sms, onClose }: {
+  b: Booking; panel?: boolean; onClose?: () => void;
+  /** tuż po zapisie z zaznaczonym „Potwierdzenie SMS” */
+  sms?: boolean;
+}) {
   const { db, setStatus, moveKennel, addPayment, saveBooking } = useStore();
   const [amount, setAmount] = useState<string | null>(null);
   const [newPrice, setNewPrice] = useState<string | null>(null);
@@ -41,6 +47,7 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
   const listed = current && price.total !== null && applyDiscount(price.total, b.discount).total !== b.total ? price.total : null;
   const listedNote = listed === null ? null : [`Według cennika: ${zl(listed)}`, holidayNote(price, listed)].filter(Boolean).join('. ');
   const care = parseCare(b.notes);
+  const canSms = b.status === 'reserved' && !!owner && !!smsNumber(owner.phone);
   const known = owner && !isOwnerIncomplete(owner);
   const dogNotes = db.dogs.filter(d => b.dogIds.includes(d.id) && d.notes && !bookingNeedsData(db, b));
 
@@ -96,6 +103,8 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
         {onClose ? <Button size="small" kind="secondary" title="Zamknij" onPress={onClose} style={{ alignSelf: 'flex-start', backgroundColor: colors.soft }} /> : null}
       </View>
 
+      {sms && canSms ? <SmsCard b={b} phone={owner.phone} /> : null}
+
       {bookingNeedsData(db, b) ? (
         <View style={{ padding: 16, borderRadius: 20, backgroundColor: colors.amberSoft, gap: 12 }}>
           <Text style={{ fontSize: 19, lineHeight: 26, color: colors.ink }}>{b.total === null ? 'Nie znamy jeszcze wszystkich danych psa. Cena policzy się po ich uzupełnieniu.' : 'Nie znamy jeszcze wszystkich danych psa.'}</Text>
@@ -133,6 +142,8 @@ export function StayDetails({ b, panel, onClose }: { b: Booking; panel?: boolean
 
       {panel ? <StayAction b={b} /> : null}
       {!panel && known && owner.phone ? <CallButton phone={owner.phone} name={owner.name} title={`Zadzwoń: ${owner.phone}`} /> : null}
+
+      {canSms && !sms && !panel ? <SmsButton b={b} phone={owner.phone} /> : null}
 
       {b.status !== 'cancelled' ? (
         <>

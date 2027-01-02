@@ -24,6 +24,8 @@ export type StayInput = {
   ownTotal?: number | null;
   /** Rabat od ceny z cennika albo własnej. */
   discount?: Discount;
+  /** Numer klienta do zapisania w jego karcie (potwierdzenie SMS). */
+  phone?: string;
 };
 
 const newDogDrafts = (s: Pick<StayInput, 'newDog' | 'newSizes'>): Omit<Dog, 'id' | 'ownerId'>[] =>
@@ -58,7 +60,7 @@ export function useSaveStay() {
     const drafts = newDogDrafts(s);
     const names = drafts.map(d => d.name);
     if (s.newDog !== undefined && !names.length) return stop('Jak ma na imię pies?', 'Wpisz imię psa, resztę danych uzupełnisz później.');
-    const newOwner: Owner | null = names.length && !s.ownerId ? { id: uid(), name: placeholderOwnerName(names), phone: '' } : null;
+    const newOwner: Owner | null = names.length && !s.ownerId ? { id: uid(), name: placeholderOwnerName(names), phone: s.phone ?? '' } : null;
     const ownerId = newOwner?.id ?? s.ownerId;
     const newDogs: Dog[] = [];
     for (const d of drafts) newDogs.push({ ...d, id: uid(), ownerId, color: nextDogColor([...db.dogs, ...newDogs], ownerId) });
@@ -89,6 +91,8 @@ export function useSaveStay() {
     // nieudany pobyt (np. boks zajęty w międzyczasie) nie zostawia po sobie pustej karty psa
     if (!ok && newOwner) await deleteOwner(newOwner.id);
     else if (!ok) for (const id of added) await deleteDog(id);
+    const owner = newOwner ? undefined : db.owners.find(o => o.id === ownerId);
+    if (ok && s.phone && owner && owner.phone !== s.phone) await saveOwner({ ...owner, phone: s.phone });
     setSaving(false);
     return ok ? b.id : null;
   };
