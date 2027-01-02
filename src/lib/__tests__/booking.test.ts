@@ -38,7 +38,7 @@ describe('czas na sprzątanie (bufor)', () => {
 
   it('anulowane pobyty nie blokują boksu', () => {
     const db = withBooking({ status: 'cancelled' });
-    expect(freeKennels(db, at('2026-12-10', '12:00'), at('2026-12-11', '12:00'))).toHaveLength(9);
+    expect(freeKennels(db, at('2026-12-10', '12:00'), at('2026-12-11', '12:00'))).toHaveLength(10);
   });
 
   it('edytowany pobyt nie koliduje sam ze sobą', () => {

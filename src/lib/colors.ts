@@ -1,6 +1,6 @@
 import { Dog } from './types';
 
-// Kolory boksów: 9 wyraźnie różnych barw. `strong` ma kontrast ≥ 4.5:1 z białym tekstem.
+// Kolory boksów: 10 wyraźnie różnych barw. `strong` ma kontrast ≥ 4.5:1 z białym tekstem.
 export type KennelColor = { name: string; strong: string; light: string; border: string };
 
 export const kennelPalette: KennelColor[] = [
@@ -13,6 +13,7 @@ export const kennelPalette: KennelColor[] = [
   { name: 'granatowy', strong: '#4338CA', light: '#E0E7FF', border: '#A5B4FC' },
   { name: 'fioletowy', strong: '#7E22CE', light: '#F3E8FF', border: '#D8B4FE' },
   { name: 'różowy', strong: '#BE185D', light: '#FCE7F3', border: '#F9A8D4' },
+  { name: 'grafitowy', strong: '#475569', light: '#F1F5F9', border: '#CBD5E1' },
 ];
 
 export const kennelColor = (kennel: number) => kennelPalette[(((kennel - 1) % kennelPalette.length) + kennelPalette.length) % kennelPalette.length];
