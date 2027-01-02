@@ -16,7 +16,7 @@ const count = (d: DB) =>
   `${d.owners.length} ${plural(d.owners.length, 'klient', 'klientów', 'klientów')}, ${d.dogs.length} ${plural(d.dogs.length, 'pies', 'psy', 'psów')}, ${d.bookings.length} ${plural(d.bookings.length, 'pobyt', 'pobyty', 'pobytów')}`;
 
 export default function SettingsScreen() {
-  const { db, mode, userEmail, updateSettings, replaceAll, loadDemo, signOut, readLocalData, markLocalDataMoved } = useStore();
+  const { db, mode, userEmail, admin, updateSettings, replaceAll, loadDemo, signOut, readLocalData, markLocalDataMoved } = useStore();
   const s = db.settings;
   const web = Platform.OS === 'web';
   const remoteMode = mode === 'remote';
@@ -56,21 +56,22 @@ export default function SettingsScreen() {
   };
 
   return (
-    <Screen title="Ustawienia">
+    <Screen title={admin ? 'Ustawienia' : 'Moje konto'}>
       <PushCard settings />
 
       <Panel>
-        <H2>{remoteMode ? 'Konto i baza danych' : 'Zapis danych'}</H2>
+        <H2>{!admin ? 'Logowanie' : remoteMode ? 'Konto i baza danych' : 'Zapis danych'}</H2>
         {remoteMode ? (
           <>
             <Note>Zalogowano jako: {userEmail}</Note>
             <Note>Dane są zapisywane we wspólnej bazie i widać je na wszystkich telefonach i komputerach. Zmiany z innych urządzeń pojawiają się automatycznie.</Note>
-            {localData ? (
+            {localData && admin ? (
               <>
                 <Warning>Na tym telefonie są dane zapisane wcześniej lokalnie ({count(localData)}).</Warning>
                 <Button title="Prześlij dane z tego telefonu do bazy" onPress={moveLocalToDb} />
               </>
             ) : null}
+            {!admin ? <Note>Cennik i kopie zapasowe są dostępne tylko na koncie głównym hotelu.</Note> : null}
             <Button title="Wyloguj się" kind="secondary" onPress={signOut} />
           </>
         ) : (
@@ -78,6 +79,7 @@ export default function SettingsScreen() {
         )}
       </Panel>
 
+      {admin ? <>
       <Panel>
         <H2>Cennik (zł za dobę)</H2>
         <Note>Doba to 24 godziny od przyjazdu, a na odbiór są jeszcze 2 godziny bez dopłaty. Drugi, mniejszy pies: −50%.</Note>
@@ -115,6 +117,7 @@ export default function SettingsScreen() {
           if (await confirm('Usunąć WSZYSTKIE dane?', remoteMode ? 'Klienci, psy i pobyty zostaną usunięte z BAZY – na wszystkich telefonach. Najpierw pobierz kopię zapasową!' : 'Klienci, psy i pobyty zostaną usunięte z tego urządzenia. Najpierw pobierz kopię zapasową!', 'Usuń wszystko', true)) replaceAll(emptyDb());
         }} />
       </Panel>
+      </> : null}
       <Note>Wersja 1.0, {remoteMode ? 'wspólna baza danych' : 'zapis lokalny'}</Note>
     </Screen>
   );

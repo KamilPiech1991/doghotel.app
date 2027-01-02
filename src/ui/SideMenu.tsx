@@ -3,6 +3,7 @@ import { router, usePathname } from 'expo-router';
 import { Icon, IconName } from './Icon';
 import { Tap, Text } from './components';
 import { Logo } from './Logo';
+import { useStore } from '../store';
 import { cardShadow, colors, weight } from './theme';
 
 const items: { path: string; name: string; icon: IconName; also: string[] }[] = [
@@ -15,6 +16,7 @@ const items: { path: string; name: string; icon: IconName; also: string[] }[] = 
 /** Menu po lewej stronie – wersja na komputer. */
 export function SideMenu() {
   const path = usePathname();
+  const { admin } = useStore();
   return (
     <View role="navigation" accessibilityLabel="Menu" style={{ width: 236, paddingVertical: 28, paddingHorizontal: 14, gap: 26, backgroundColor: colors.white, boxShadow: cardShadow, zIndex: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8 }}>
@@ -22,7 +24,8 @@ export function SideMenu() {
         <Text style={{ flex: 1, fontSize: 20, lineHeight: 25, fontWeight: weight.bold, color: colors.green }}>Panel kontrolny</Text>
       </View>
       <View style={{ gap: 6 }}>
-        {items.map(i => {
+        {items.map(item => {
+          const i = item.path === '/ustawienia' && !admin ? { ...item, name: 'Moje konto' } : item;
           const on = path === i.path || i.also.some(p => path.startsWith(p));
           return (
             <Tap key={i.path} onPress={() => router.dismissTo(i.path as '/')} label={i.name} selected={on} bg={on ? colors.green : 'transparent'} hover={on ? colors.green : colors.soft} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, borderRadius: 15, paddingHorizontal: 16 }}>

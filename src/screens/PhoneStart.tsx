@@ -32,7 +32,7 @@ function MenuTile({ icon, label, bg, accent, onPress }: { icon: IconName; label:
 const tileRow = { flexGrow: 1, flexDirection: 'row', gap: 12 } as const;
 
 export function PhoneStart() {
-  const { db } = useStore();
+  const { db, admin } = useStore();
   const insets = useSafeAreaInsets();
   const t = useToday();
   const arrivals = arrivalsOn(db, t);
@@ -100,7 +100,7 @@ export function PhoneStart() {
             </View>
             <View style={tileRow}>
             <MenuTile icon="stars" label="Poproś o opinię" bg="#FFE0E9" accent="#B0174F" onPress={() => router.push('/opinia')} />
-            <MenuTile icon="settings" label="Ustawienia" bg="#DFE8E3" accent="#3F5248" onPress={() => router.navigate('/ustawienia')} />
+            <MenuTile icon="settings" label={admin ? 'Ustawienia' : 'Moje konto'} bg="#DFE8E3" accent="#3F5248" onPress={() => router.navigate('/ustawienia')} />
             </View>
           </View>
         </View>

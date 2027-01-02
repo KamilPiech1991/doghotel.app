@@ -6,7 +6,7 @@ import { Booking, BookingStatus, DB, Dog, Owner, Settings, uid } from './lib/typ
 import { withKennel } from './lib/booking';
 import { demoDb, emptyDb, LEGACY_KEYS, migrate, STORAGE_KEY } from './lib/data';
 import { nextDogColor } from './lib/colors';
-import { isStaff, loadAll, remote, remoteEnabled, subscribeChanges, supabase } from './backend/supabase';
+import { isAdmin, isStaff, loadAll, remote, remoteEnabled, subscribeChanges, supabase } from './backend/supabase';
 import { friendlyError } from './backend/mapping';
 import { forgetPhotos } from './photos';
 import { notify } from './ui/dialog';
@@ -18,6 +18,8 @@ type Store = {
   /** 'remote' = dane w bazie Supabase, 'local' = tylko na tym urządzeniu */
   mode: 'remote' | 'local';
   userEmail: string | null;
+  /** konto główne: widzi ustawienia, kopie i usuwanie danych */
+  admin: boolean;
   saveOwner: (o: Omit<Owner, 'id'> & { id?: string }) => Promise<string | null>;
   deleteOwner: (id: string) => Promise<boolean>;
   saveDog: (d: Omit<Dog, 'id'> & { id?: string }) => Promise<string | null>;
@@ -68,6 +70,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [db, setDb] = useState<DB>(emptyDb);
   const [phase, setPhase] = useState<Phase>('loading');
   const [session, setSession] = useState<Session | null>(null);
+  const [admin, setAdmin] = useState(mode === 'local');
   const [loadError, setLoadError] = useState('');
   const saveFailed = useRef(false);
   const dbRef = useRef(db);
@@ -127,7 +130,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then(ok => {
         if (cancelled) return;
         if (!ok) return setPhase('no-access');
-        return reload();
+        return isAdmin().then(a => { if (!cancelled) { setAdmin(a); return reload(); } });
       })
       .catch(e => { if (!cancelled) { setLoadError(friendlyError(e)); setPhase('error'); } });
     return () => { cancelled = true; };
@@ -232,8 +235,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<Store>(
-    () => ({ db, mode, userEmail: email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, moveKennel, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, readLocalData: readLocal, markLocalDataMoved }),
-    [db, mode, email, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, moveKennel, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, markLocalDataMoved],
+    () => ({ db, mode, userEmail: email, admin, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, moveKennel, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, readLocalData: readLocal, markLocalDataMoved }),
+    [db, mode, email, admin, saveOwner, deleteOwner, saveDog, deleteDog, saveBooking, deleteBooking, setStatus, moveKennel, addPayment, updateSettings, replaceAll, loadDemo, reload, signOut, markLocalDataMoved],
   );
 
   if (phase === 'loading') return <Spinner />;

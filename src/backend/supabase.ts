@@ -37,6 +37,13 @@ export async function isStaff(email: string): Promise<boolean> {
   return (rows ?? []).length > 0;
 }
 
+/** Konto główne: tylko ono zmienia ustawienia (supabase/konto-glowne.sql). Bez tego skryptu w bazie – każde konto. */
+export async function isAdmin(): Promise<boolean> {
+  const { data, error } = await sb().rpc('is_admin');
+  if (error?.code === 'PGRST202') return true;
+  return check({ data, error }) === true;
+}
+
 // Supabase oddaje najwyżej 1000 wierszy naraz, więc przy dużej bazie dobieramy kolejne porcje.
 const PAGE = 1000;
 async function allRows<T>(table: 'owners' | 'dogs' | 'bookings'): Promise<T[]> {
@@ -76,7 +83,11 @@ export const remote = {
   moveKennel: async (id: string, kennel: number) => { check(await sb().from('bookings').update({ kennel }).eq('id', id)); },
   addPayment: async (id: string, amount: number): Promise<number> =>
     Number(check(await sb().rpc('add_payment', { p_booking_id: id, p_amount: amount }))),
-  updateSettings: async (patch: Partial<Settings>) => { check(await sb().from('settings').update(settingsToRow(patch)).eq('id', 1)); },
+  updateSettings: async (patch: Partial<Settings>) => {
+    const rows = check(await sb().from('settings').update(settingsToRow(patch)).eq('id', 1).select('id'));
+    // baza pomija zmianę bez błędu, gdy konto nie ma do niej prawa
+    if (!rows?.length) throw new Error('Ustawienia może zmieniać tylko konto główne.');
+  },
   replaceAll: async (db: DB) => { check(await sb().rpc('replace_all', { p_data: db })); },
 };
 
