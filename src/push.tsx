@@ -9,12 +9,15 @@ import { supabase } from './backend/supabase';
 import { pushEvents, pushMessages, PushMessage } from './lib/pushText';
 import { useNotices } from './notices';
 import { useStore } from './store';
-import { notify } from './ui/dialog';
+import { confirm, notify } from './ui/dialog';
 import { Button, H2, Note, Panel } from './ui/components';
+import { useWide } from './ui/hooks';
 import { baseUrl } from './ui/web';
+import { today } from './lib/dates';
 
 const MODE_KEY = 'psotelgracja-push';
 const SHOWN_KEY = 'psotelgracja-push-dzien';
+const ASKED_KEY = 'psotelgracja-push-pytanie';
 /** off – wyłączone, local – tylko po otwarciu aplikacji, server – wysyłane codziennie rano */
 type Mode = 'off' | 'local' | 'server';
 
@@ -61,11 +64,44 @@ async function connectServer(reg: ServiceWorkerRegistration): Promise<boolean> {
 const show = (reg: ServiceWorkerRegistration, m: PushMessage) =>
   reg.showNotification(m.title, { body: m.body, tag: m.tag, requireInteraction: true, icon: `${baseUrl}/icon-192.png`, badge: `${baseUrl}/badge-96.png`, lang: 'pl' });
 
+const BLOCKED = iphone
+  ? 'W iPhonie otwórz: Ustawienia, potem Powiadomienia, znajdź Psotelgrację i włącz „Zezwalaj na powiadomienia”.'
+  : 'Wejdź w ustawienia przeglądarki, znajdź tę stronę i zezwól na powiadomienia.';
+
+/** Pyta o zgodę (musi być wywołane od razu po dotknięciu przycisku) i zapisuje urządzenie. */
+async function turnOn() {
+  const answer = await Notification.requestPermission();
+  if (answer !== 'granted') return notify('Powiadomienia są zablokowane', BLOCKED);
+  const reg = await register();
+  const server = await connectServer(reg).catch(() => false);
+  setMode(server ? 'server' : 'local');
+  await show(reg, { title: 'Powiadomienia są włączone', body: 'Tu pojawią się przyjazdy i odjazdy psów.', tag: 'proba' });
+}
+
+/** Prośba po zalogowaniu na telefonie, najwyżej raz dziennie. Nie wraca, gdy ktoś sam wyłączył powiadomienia. */
+async function askOnce() {
+  if ((await AsyncStorage.getItem(MODE_KEY)) === 'off' || (await AsyncStorage.getItem(ASKED_KEY)) === today()) return;
+  if (!supported && !iphone) return;
+  await AsyncStorage.setItem(ASKED_KEY, today());
+  if (!supported) {
+    await notify('Włącz powiadomienia', 'Najpierw dodaj aplikację do ekranu początkowego: dotknij Udostępnij, potem „Do ekranu początkowego”. Otwórz ją z nowej ikony i zaloguj się.');
+  } else if (Notification.permission === 'denied') {
+    await notify('Powiadomienia są zablokowane', BLOCKED);
+  } else if (await confirm('Włącz powiadomienia', 'Codziennie o 8:00 telefon pokaże, które psy dziś przyjeżdżają i wyjeżdżają. Gdy telefon zapyta o zgodę, wybierz „Zezwól”.', 'Włącz powiadomienia', false, 'Nie teraz')) {
+    await turnOn().catch(() => notify('Nie udało się', 'Sprawdź internet i spróbuj ponownie na liście powiadomień (ikona dzwonka).'));
+  }
+}
+
 /** Działa w tle aplikacji: odnawia zgodę, reaguje na kliknięcie powiadomienia, a bez wysyłki z bazy samo pokazuje dzień. */
 export function PushHost() {
-  const { db } = useStore();
+  const { db, mode: data } = useStore();
   const n = useNotices();
   const m = useMode();
+  const wide = useWide();
+
+  useEffect(() => {
+    if (m === 'off' && data === 'remote' && !wide) askOnce().catch(() => {});
+  }, [m, data, wide]);
 
   useEffect(() => {
     if (!supported) return;
@@ -106,14 +142,7 @@ export function PushCard({ settings }: { settings?: boolean }) {
     setBusy(false);
   };
 
-  const enable = run(async () => {
-    const answer = await Notification.requestPermission();
-    if (answer !== 'granted') return notify('Powiadomienia są zablokowane', 'Wejdź w ustawienia przeglądarki, znajdź tę stronę i zezwól na powiadomienia.');
-    const reg = await register();
-    const server = await connectServer(reg).catch(() => false);
-    setMode(server ? 'server' : 'local');
-    await show(reg, { title: 'Powiadomienia są włączone', body: 'Tu pojawią się przyjazdy i odjazdy psów.', tag: 'proba' });
-  });
+  const enable = run(turnOn);
 
   const disable = run(async () => {
     const reg = await navigator.serviceWorker.getRegistration(`${baseUrl}/`);

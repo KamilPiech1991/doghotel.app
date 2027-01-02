@@ -25,6 +25,9 @@ Czas: ok. 10 minut, jednorazowo, najlepiej na komputerze. Potrzebne jest konto S
 **iPhone:** najpierw dodaj aplikację do ekranu początkowego (Safari → Udostępnij → Do ekranu początkowego) i otwórz ją z ikony.
 Na Androidzie i komputerze użyj Chrome.
 
+Na telefonie aplikacja sama poprosi o włączenie po zalogowaniu (najwyżej raz dziennie): dotknij **Włącz powiadomienia**, potem **Zezwól**.
+Na komputerze, albo gdy prośba zniknęła:
+
 1. Zaloguj się i otwórz **Ustawienia** (na pozostałych kontach: **Moje konto**).
 2. Kliknij **Włącz powiadomienia** i wybierz **Zezwól**.
 3. Kliknij **Wyślij próbne powiadomienie**. Powinno pojawić się po kilku sekundach.
