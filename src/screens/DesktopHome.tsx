@@ -17,6 +17,7 @@ import { useToday } from '../ui/hooks';
 import { colors } from '../ui/theme';
 import { KennelGrid } from './calendarParts';
 import { Exclaim, LineItem, todoWhen } from './NoticeList';
+import { MovePanel, MovePill, useMoveStay } from './moveStay';
 import { StayDetails } from './StayDetails';
 import { StayFields, StayPreset, StaySave, useStayForm } from './StayForm';
 import { isEmpty, Welcome } from './Welcome';
@@ -34,6 +35,7 @@ export function DesktopHome() {
   const [day, setDay] = useState(t);
   const [side, setSide] = useState<Side>({ kind: 'today' });
   const [draft, setDraft] = useState<Draft>();
+  const mover = useMoveStay();
 
   // wejście z innego miejsca: szczegóły pobytu albo nowy pobyt wybranego klienta
   useEffect(() => {
@@ -41,7 +43,7 @@ export function DesktopHome() {
     else if (p.nowy) setSide({ kind: 'new', key: Date.now(), preset: { ownerId: p.ownerId, dogIds: p.dogIds?.split(','), date: p.date, kennel: Number(p.kennel) || undefined } });
   }, [p.pobyt, p.nowy, p.ownerId, p.dogIds, p.date, p.kennel]);
 
-  const clear = () => { if (p.pobyt || p.nowy) router.setParams({ pobyt: undefined, nowy: undefined, ownerId: undefined, dogIds: undefined, date: undefined, kennel: undefined } as Params); };
+  const clear = () => { mover.cancel(); if (p.pobyt || p.nowy) router.setParams({ pobyt: undefined, nowy: undefined, ownerId: undefined, dogIds: undefined, date: undefined, kennel: undefined } as Params); };
   const close = () => { clear(); setSide({ kind: 'today' }); setDraft(undefined); };
   const show = (id: string) => { clear(); setDraft(undefined); setSide({ kind: 'stay', id }); };
   const add = (preset: StayPreset) => { clear(); setSide(s => (s.kind === 'new' ? { ...s, preset: { ...s.preset, ...preset } } : { kind: 'new', key: Date.now(), preset })); };
@@ -57,7 +59,7 @@ export function DesktopHome() {
   const departures = departuresOn(db, t);
   const staying = stayingNow(db, t);
   const busy = db.settings.kennelCount - freeOnDay(db, t);
-  const aside = side.kind !== 'today' || view === 'weeks';
+  const aside = mover.settled || side.kind !== 'today' || view === 'weeks';
   const canBack = side.kind !== 'today' || view === 'month';
 
   return (
@@ -90,20 +92,21 @@ export function DesktopHome() {
             </View>
             <View style={{ overflow: 'auto' as 'scroll', paddingBottom: 2 }}>
               <View style={{ minWidth: view === 'month' ? 860 : 560 }}>
-                <KennelGrid days={days} today={t} selected={stay?.id} draft={side.kind === 'new' ? draft : undefined} onStay={show} onCell={(kennel, date) => add({ kennel, date })} />
+                <KennelGrid mover={mover} days={days} today={t} selected={stay?.id} draft={side.kind === 'new' ? draft : undefined} onStay={show} onCell={(kennel, date) => add({ kennel, date })} />
               </View>
             </View>
           </Panel>
 
           {aside ? (
-            <View accessibilityLabel="Panel" style={{ flexGrow: 1, flexShrink: 1, flexBasis: side.kind === 'today' ? 330 : 400, minWidth: 0, gap: 16 }}>
-              {side.kind === 'new' ? <NewPanel key={side.key} preset={side.preset} onClose={close} onSaved={show} onDraft={setDraft} /> : null}
-              {side.kind === 'stay' ? (
+            <View accessibilityLabel="Panel" style={{ flexGrow: 1, flexShrink: 1, flexBasis: side.kind === 'today' && !mover.settled ? 330 : 400, minWidth: 0, gap: 16 }}>
+              {mover.settled ? <Panel style={{ borderRadius: 24, padding: 22 }}><MovePanel mover={mover} onView={d => { if (!days.includes(d)) setDay(d); }} /></Panel> : null}
+              {side.kind === 'new' && !mover.settled ? <NewPanel key={side.key} preset={side.preset} onClose={close} onSaved={show} onDraft={setDraft} /> : null}
+              {side.kind === 'stay' && !mover.settled ? (
                 <Panel style={{ borderRadius: 24, padding: 22 }}>
                   {stay ? <StayDetails key={stay.id} b={stay} panel onClose={close} /> : <Note>Nie znaleziono pobytu.</Note>}
                 </Panel>
               ) : null}
-              {side.kind === 'today' ? (
+              {side.kind === 'today' && !mover.settled ? (
                 isEmpty(db) ? <Welcome /> : (
                   <>
                     {n.todo.map(x => <LineItem key={x.owner.id} amber badge={<Exclaim />} title={`Uzupełnij dane: ${x.dogs.map(d => d.name).join(', ')}`} sub={todoWhen(x.next, t)} onPress={() => openTodo(x.owner.id)} />)}
@@ -129,6 +132,7 @@ export function DesktopHome() {
           ) : null}
         </View>
       </ScrollView>
+      <MovePill mover={mover} />
     </View>
   );
 }

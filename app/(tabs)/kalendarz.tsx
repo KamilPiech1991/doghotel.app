@@ -8,10 +8,11 @@ import { displayDay, displayDayBrief, fromKey, localDateKey, localTime, plusDays
 import { monthLabel, monthOf, plusMonths } from '../../src/lib/history';
 import { capitalize } from '../../src/lib/search';
 import { KennelGrid, MonthDots } from '../../src/screens/calendarParts';
+import { MovePanel, MovePill, useMoveStay } from '../../src/screens/moveStay';
 import { ArrowButton, BackButton, Button, H1, H2, KennelBadge, Note, Switcher, Tap, Text } from '../../src/ui/components';
 import { Dock } from '../../src/ui/Dock';
 import { useToday, useWide } from '../../src/ui/hooks';
-import { cardShadow, colors, weight } from '../../src/ui/theme';
+import { cardShadow, colors, footerShadow, weight } from '../../src/ui/theme';
 import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +25,7 @@ export default function PhoneCalendar() {
   const t = useToday();
   const [view, setView] = useState<'week' | 'month'>('week');
   const [day, setDay] = useState(t);
+  const mover = useMoveStay();
   const week = weekStart(day);
   const days = Array.from({ length: 7 }, (_, i) => plusDays(week, i));
   const month = monthOf(day);
@@ -43,7 +45,7 @@ export default function PhoneCalendar() {
       <ScrollView contentContainerStyle={{ padding: 12, paddingTop: 16, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 4 }}>
           <BackButton />
-          <Switcher label="Widok kalendarza" value={view} onChange={setView} options={[{ id: 'week', name: 'Tydzień' }, { id: 'month', name: 'Miesiąc' }]} />
+          <Switcher label="Widok kalendarza" value={view} onChange={v => { mover.cancel(); setView(v); }} options={[{ id: 'week', name: 'Tydzień' }, { id: 'month', name: 'Miesiąc' }]} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 }}>
           <View style={{ flex: 1 }}><H1>{view === 'week' ? `${dayShort(days[0])} – ${dayShort(days[6])}` : capitalize(monthLabel(month))}</H1></View>
@@ -52,9 +54,12 @@ export default function PhoneCalendar() {
         </View>
 
         {view === 'week' ? (
+          <>
           <View style={{ paddingVertical: 12, paddingLeft: 8, paddingRight: 10, borderRadius: 22, backgroundColor: colors.white, boxShadow: cardShadow }}>
-            <KennelGrid compact days={days} today={t} onStay={id => router.push(`/pobyt/${id}`)} onCell={(k, d) => add(d, k)} />
+            <KennelGrid mover={mover} compact days={days} today={t} onStay={id => router.push(`/pobyt/${id}`)} onCell={(k, d) => add(d, k)} />
           </View>
+          <Note style={{ paddingHorizontal: 4 }}>Przytrzymaj palcem pasek psa, aby zmienić dni pobytu.</Note>
+          </>
         ) : (
           <>
             <MonthDots month={month} today={t} value={day} onChange={setDay} />
@@ -76,7 +81,12 @@ export default function PhoneCalendar() {
           </>
         )}
       </ScrollView>
-      <Dock active="kalendarz" />
+      <MovePill mover={mover} />
+      {mover.settled ? (
+        <View style={{ padding: 16, paddingBottom: insets.bottom + 14, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.white, boxShadow: footerShadow }}>
+          <MovePanel mover={mover} onView={d => { if (!days.includes(d)) setDay(d); }} />
+        </View>
+      ) : <Dock active="kalendarz" />}
     </View>
   );
 }

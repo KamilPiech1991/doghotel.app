@@ -8,15 +8,19 @@ const diff = (a: string, b: string) => Math.round((fromKey(a).getTime() - fromKe
 
 export type Bar = { booking: Booking; /** w połówkach dnia od początku siatki */ from: number; to: number };
 
+/** Pasek od dnia do dnia w połówkach dnia, bez przycinania; pobyt w jednym dniu też musi być widoczny. */
+export const spanOf = (from: string, to: string, days: string[]) => {
+  const a = diff(from, days[0]) * 2 + 1;
+  return { from: a, to: Math.max(diff(to, days[0]) * 2 + 1, a + 1) };
+};
+
 export function kennelBars(db: DB, kennel: number, days: string[]): Bar[] {
   const max = days.length * 2;
   const bars = db.bookings
     .filter(b => b.kennel === kennel && b.status !== 'cancelled')
     .map(booking => {
-      const a = diff(localDateKey(booking.arrival), days[0]) * 2 + 1;
-      const d = diff(localDateKey(endOf(booking)), days[0]) * 2 + 1;
-      // pobyt w jednym dniu też musi być widoczny
-      return { booking, from: Math.max(0, a), to: Math.min(max, Math.max(d, a + 1)) };
+      const s = spanOf(localDateKey(booking.arrival), localDateKey(endOf(booking)), days);
+      return { booking, from: Math.max(0, s.from), to: Math.min(max, s.to) };
     })
     .filter(b => b.to > b.from)
     .sort((x, y) => x.from - y.from);
