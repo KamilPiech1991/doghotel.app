@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleProp, View, ViewStyle } from 'react-native';
 import { useStore } from '../store';
-import { dogNamesAnd, isKennelFree } from '../lib/booking';
+import { dogNamesAnd, isKennelFree, kennelText } from '../lib/booking';
 import { displayMid, localTime, plural, today, zl } from '../lib/dates';
 import { applyDiscount, stayDays } from '../lib/pricing';
 import { Grip, momentsOf, shiftTerm, Term, termOf } from '../lib/reschedule';
@@ -170,7 +170,7 @@ export function MovePill({ mover }: { mover: MoveState }) {
     <View style={{ position: 'fixed' as 'absolute', top: 14, left: 12, right: 12, zIndex: 50, alignItems: 'center', pointerEvents: 'none' }}>
       <View style={{ paddingVertical: 12, paddingHorizontal: 20, borderRadius: 18, backgroundColor: mover.taken ? colors.red : colors.ink, boxShadow: popShadow }}>
         <Text style={{ fontSize: 20, lineHeight: 26, textAlign: 'center', fontWeight: weight.medium, color: colors.white }}>{displayMid(mover.term.from)} – {displayMid(mover.term.to)}</Text>
-        <Text style={{ fontSize: 17, lineHeight: 23, textAlign: 'center', color: colors.white }}>{mover.taken ? `Boks ${mover.stay.kennel} jest wtedy zajęty` : days(mover.when)}</Text>
+        <Text style={{ fontSize: 17, lineHeight: 23, textAlign: 'center', color: colors.white }}>{mover.taken ? `Boks ${kennelText(mover.stay.kennel)} jest wtedy zajęty` : days(mover.when)}</Text>
       </View>
     </View>
   );
@@ -206,12 +206,12 @@ export function MovePanel({ mover, onView }: { mover: MoveState; onView: (day: s
   return (
     <View accessibilityLabel="Zmiana dni pobytu" style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 }}>
-        <H2>{dogNamesAnd(db, b)}, boks {b.kennel}</H2>
+        <H2>{dogNamesAnd(db, b)}, boks {kennelText(b.kennel)}</H2>
         <Text style={{ fontSize: 18, lineHeight: 25, color: colors.muted }}>{days(mover.when)}</Text>
       </View>
       {line('start', 'Przyjazd', mover.term.from, localTime(b.arrival))}
       {line('end', 'Odbiór', mover.term.to, localTime(b.departure))}
-      {mover.taken ? <Warning>Boks {b.kennel} jest wtedy zajęty. Wybierz inne dni.</Warning>
+      {mover.taken ? <Warning>Boks {kennelText(b.kennel)} jest wtedy zajęty. Wybierz inne dni.</Warning>
         : !mover.changed ? <Note>{here ? 'Pies jest już u nas: przesuń prawy uchwyt, aby zmienić dzień odbioru.' : 'Przesuń pasek na inne dni albo chwyć za jego koniec.'}</Note>
         : total !== null ? <Text style={{ fontSize: 19, lineHeight: 25, color: colors.ink }}>{total === b.total ? `Cena bez zmian: ${zl(total)}` : b.total === null ? `Cena: ${zl(total)}` : `Cena: było ${zl(b.total)}, będzie ${zl(total)}`}</Text> : null}
       {wasOwn && !mover.taken ? <Note>Poprzednia cena była inna niż w cenniku. Nowa jest policzona według cennika.</Note> : null}

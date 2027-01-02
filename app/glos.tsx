@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../src/store';
-import { dogNamesAnd, ownerName } from '../src/lib/booking';
+import { dogNamesAnd, ownerName, kennelText } from '../src/lib/booking';
 import { formatCare, lastCare } from '../src/lib/care';
 import { displayMoment, parseLocal, today, zl } from '../src/lib/dates';
 import { bookingNeedsData, isOwnerIncomplete } from '../src/lib/incomplete';
@@ -195,7 +195,7 @@ function Saved({ id, onUndone }: { id: string; onUndone: () => void }) {
           <KennelBadge n={b.kennel} size={58} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 25, lineHeight: 30, fontWeight: weight.bold, color: colors.ink }}>{dogNamesAnd(db, b)}</Text>
-            <Note>boks {b.kennel}</Note>
+            <Note>boks {kennelText(b.kennel)}</Note>
           </View>
         </View>
         <Facts rows={[['Przyjazd', displayMoment(b.arrival)], ['Odbiór', displayMoment(b.departure)], ['Cena', b.total === null ? 'po uzupełnieniu danych' : zl(b.total)]]} />

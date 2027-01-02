@@ -1,6 +1,6 @@
 # 🐾 Psotelgracja – aplikacja hotelu dla psów
 
-Aplikacja do obsługi hotelu dla psów: rezerwacje 10 boksów, klienci i ich psy, przyjazdy i odbiory, wpłaty, cennik.
+Aplikacja do obsługi hotelu dla psów: rezerwacje 11 boksów (w tym rezerwowy w łazience), klienci i ich psy, przyjazdy i odbiory, wpłaty, cennik.
 Na tym etapie działa **jako aplikacja webowa (PWA)** otwierana w przeglądarce telefonu i dodawana do ekranu głównego.
 Kod jest napisany w Expo (React Native), więc później można z niego zbudować aplikację na Androida/iPhone'a bez przepisywania.
 

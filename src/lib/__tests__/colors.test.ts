@@ -5,10 +5,10 @@ import { Dog } from '../types';
 const dog = (id: string, ownerId: string, color?: string): Dog => ({ id, ownerId, name: id, size: 'small', color });
 
 describe('kolory', () => {
-  it('każdy z 10 boksów ma inny kolor', () => {
-    const set = new Set(Array.from({ length: 10 }, (_, i) => kennelColor(i + 1).strong));
-    expect(set.size).toBe(10);
-    expect(kennelColor(11)).toBe(kennelPalette[0]);
+  it('każdy z 11 boksów ma inny kolor', () => {
+    const set = new Set(Array.from({ length: 11 }, (_, i) => kennelColor(i + 1).strong));
+    expect(set.size).toBe(11);
+    expect(kennelColor(12)).toBe(kennelPalette[0]);
   });
 
   it('nowy pies dostaje kolor inny niż psy tego samego właściciela', () => {

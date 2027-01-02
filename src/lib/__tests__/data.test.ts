@@ -10,7 +10,7 @@ describe('dane i kopia zapasowa', () => {
   it('wczytuje dane z prototypu (pola start/end, brak ustawień)', () => {
     const db = migrate({ owners: [], dogs: [], bookings: [{ id: 'x', ownerId: 'o', dogIds: [], kennel: 1, start: '2026-12-01T09:00:00.000Z', end: '2026-12-02T09:00:00.000Z', status: 'reserved' }] });
     expect(db.bookings[0].arrival).toBe('2026-12-01T09:00:00.000Z');
-    expect(db.settings.kennelCount).toBe(10);
+    expect(db.settings.kennelCount).toBe(11);
     expect(db.bookings[0].paid).toBe(0);
   });
 

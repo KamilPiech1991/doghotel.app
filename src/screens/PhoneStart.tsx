@@ -69,10 +69,10 @@ export function PhoneStart() {
               <Text style={{ fontSize: 18, lineHeight: 23, fontWeight: weight.bold, color: colors.ink }}>Boksy dzisiaj</Text>
               <Text style={{ fontSize: 18, lineHeight: 23, color: colors.muted }}>wolne {freeOnDay(db, t)} z {db.settings.kennelCount}</Text>
             </View>
-            <View style={{ flexDirection: 'row', gap: 5 }}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
               {kennelNumbers(db).map(k => (
                 <View key={k} style={{ flex: 1, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: busy.has(k) ? kennelColor(k).strong : '#E6F0EA' }}>
-                  <Text style={{ fontSize: 18, fontWeight: weight.medium, color: busy.has(k) ? colors.white : colors.muted }}>{k}</Text>
+                  <Text style={{ fontSize: 17, letterSpacing: -0.3, fontWeight: weight.medium, color: busy.has(k) ? colors.white : colors.muted }}>{k}</Text>
                 </View>
               ))}
             </View>

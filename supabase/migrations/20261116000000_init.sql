@@ -28,7 +28,7 @@ $$;
 -- ============================================================
 create table if not exists public.settings (
   id int primary key default 1 check (id = 1),
-  kennel_count int not null default 10 check (kennel_count between 1 and 50),
+  kennel_count int not null default 11 check (kennel_count between 1 and 50),
   rates jsonb not null default '{"small":70,"medium":80,"large":100}',
   deposit_percent numeric(5,2) not null default 30 check (deposit_percent between 0 and 100),
   cleaning_minutes int not null default 60 check (cleaning_minutes between 0 and 1440),

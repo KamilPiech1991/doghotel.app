@@ -85,7 +85,7 @@ describe('schemat Supabase', () => {
 
   it('nie pozwala zarezerwować cudzego psa ani nieistniejącego boksu', async () => {
     await expect(staff(`insert into bookings (id, owner_id, dog_ids, kennel, arrival, departure) values ('x', 'o1', '{d2}', 1, now(), now() + interval '1 day')`)).rejects.toThrow(/należeć/);
-    await expect(booking('x', 11, '2026-12-10 10:00+01', '2026-12-11 10:00+01')).rejects.toThrow(/nie istnieje/);
+    await expect(booking('x', 12, '2026-12-10 10:00+01', '2026-12-11 10:00+01')).rejects.toThrow(/nie istnieje/);
   });
 
   it('nie usuwa psa ani klienta z historią pobytów, usuwa bez historii', async () => {
